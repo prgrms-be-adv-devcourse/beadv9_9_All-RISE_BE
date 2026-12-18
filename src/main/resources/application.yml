@@ -1,0 +1,9 @@
+spring:
+  application:
+    name: zari
+  profiles:
+    default: local
+  config:
+    import: optional:file:.env[.properties]
+  jpa:
+    open-in-view: false
