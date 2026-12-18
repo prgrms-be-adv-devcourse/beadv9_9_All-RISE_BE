@@ -302,3 +302,24 @@ gradle-app.setting
 *.hprof
 
 # End of https://www.toptal.com/developers/gitignore/api/java,gradle,intellij+all,visualstudiocode,eclipse,windows,linux,macos
+
+### Environment Variables ###
+.env
+.env.*
+!.env.example
+
+### Secrets & Credentials ###
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+secrets/
+http-client.private.env.json
+
+### Logs ###
+logs/
+
+### Claude Code ###
+CLAUDE.local.md
+.claude/settings.local.json
