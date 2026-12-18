@@ -3,6 +3,7 @@ plugins {
 	id 'org.springframework.boot' version '4.1.3'
 	id 'io.spring.dependency-management' version '1.1.7'
 	id 'com.diffplug.spotless' version '8.12.0'
+	id 'jacoco'
 }
 
 group = 'com.zari'
@@ -41,6 +42,19 @@ dependencies {
 tasks.named('test') {
 	useJUnitPlatform()
 	systemProperty 'spring.profiles.active', 'test'
+	finalizedBy 'jacocoTestReport'
+}
+
+jacoco {
+	toolVersion = '0.8.16'
+}
+
+tasks.named('jacocoTestReport') {
+	dependsOn 'test'
+	reports {
+		html.required = true
+		xml.required = true
+	}
 }
 
 spotless {
