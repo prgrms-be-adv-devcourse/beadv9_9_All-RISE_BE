@@ -1,1 +1,3 @@
 rootProject.name = 'zari'
+
+include 'common', 'user-api', 'user', 'app'

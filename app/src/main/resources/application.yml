@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: zari
+  profiles:
+    default: local
+  config:
+    # app/에서 실행해도 레포 루트의 .env를 읽게 한다. 뒤에 쓴 파일이 우선이라 가까운 .env가 이긴다
+    import: optional:file:../.env[.properties],optional:file:.env[.properties]
+  jpa:
+    open-in-view: false
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: method
+  api-docs:
+    path: /v3/api-docs
