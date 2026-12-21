@@ -1,8 +1,10 @@
 package com.zari.common.exception;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -156,7 +158,37 @@ class GlobalExceptionHandlerTest {
         ResultActions result = mockMvc.perform(post("/test-errors/ok"));
 
         // then
-        result.andExpect(status().isMethodNotAllowed()).andExpect(jsonPath("$.errNo").value(101));
+        result.andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string("Allow", containsString("GET")))
+                .andExpect(jsonPath("$.errNo").value(101));
+    }
+
+    @Test
+    @DisplayName("지원하지 않는 본문 형식이면 415, Accept 헤더, errNo 101로 응답한다")
+    void unsupportedMediaType() throws Exception {
+        // given
+        MockHttpServletRequestBuilder request =
+                post("/test-errors/body").contentType(MediaType.TEXT_PLAIN).content("name");
+
+        // when
+        ResultActions result = mockMvc.perform(request);
+
+        // then
+        result.andExpect(status().isUnsupportedMediaType())
+                .andExpect(header().exists("Accept"))
+                .andExpect(jsonPath("$.errNo").value(101));
+    }
+
+    @Test
+    @DisplayName("반환값 검증에 실패하면 서버 문제로 보고 500, errNo 500으로 응답한다")
+    void invalidReturnValue() throws Exception {
+        // when
+        ResultActions result = mockMvc.perform(get("/test-errors/return-value"));
+
+        // then
+        result.andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.errNo").value(500))
+                .andExpect(jsonPath("$.errMsg").value("서비스에 문제가 생겼어요. 잠시 후 다시 시도해 주세요."));
     }
 
     @Test
@@ -215,6 +247,12 @@ class GlobalExceptionHandlerTest {
 
         @GetMapping("/required")
         void required(@RequestParam String name) {}
+
+        @GetMapping("/return-value")
+        @NotBlank
+        String returnValue() {
+            return "";
+        }
 
         @GetMapping("/illegal")
         void illegal() {

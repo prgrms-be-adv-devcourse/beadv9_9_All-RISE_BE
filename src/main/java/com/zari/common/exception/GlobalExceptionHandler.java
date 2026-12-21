@@ -37,6 +37,10 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HandlerMethodValidationException.class)
     public ResponseEntity<ApiResponse<Void>> handleInvalidParameter(
             HandlerMethodValidationException e, HttpServletRequest request) {
+        if (e.isForReturnValue()) {
+            log.error("반환값 검증 실패 [{}]", path(request), e);
+            return respond(CommonErrorCode.SERVER_ERROR);
+        }
         return invalidParameter(e.getAllErrors(), request);
     }
 
@@ -57,7 +61,9 @@ public class GlobalExceptionHandler {
             HttpStatusCode status = errorResponse.getStatusCode();
             log.warn("잘못된 요청 {} [{}]: {}", status.value(), path(request), e.getMessage());
             CommonErrorCode code = CommonErrorCode.INVALID_REQUEST;
-            return respond(status, code.getErrNo(), code.getMessage());
+            return ResponseEntity.status(status)
+                    .headers(errorResponse.getHeaders())
+                    .body(ApiResponse.fail(code.getErrNo(), code.getMessage()));
         }
         log.error("처리하지 못한 예외 [{}]", path(request), e);
         return respond(CommonErrorCode.SERVER_ERROR);
