@@ -51,8 +51,8 @@ docker compose up -d                   # PostgreSQL
 - `.env`는 레포 루트에 둔다. Spring과 Docker Compose가 같이 읽고, 루트나 `app/` 어디서 실행해도 읽힌다
 - DB 계정은 컨테이너 최초 생성 시에만 만들어진다. 바꾸려면 `docker compose down -v`가 필요한데 데이터가 지워지므로 실행 전 확인받는다
 - 테스트는 Gradle로 실행하면 `test` 프로필이 자동 적용되고 Testcontainers가 PostgreSQL을 띄운다
-- Testcontainers 설정은 `app`에만 있다. DB를 쓰는 테스트는 `app`에 두고 `@Import(TestcontainersConfiguration.class)`를 붙인다
-- `common`에는 실행 앱이 없어서 테스트 전용 `CommonTestApplication`으로 `@WebMvcTest` 등을 실행한다
+- DB를 쓰는 테스트는 해당 모듈에 두고 `@Import(TestcontainersConfiguration.class)`를 붙인다. 이 설정은 `app`과 `user`에 각자 있다 (서비스로 나눌 때 그대로 옮기기 위해)
+- `common`, `user`에는 실행 앱이 없어서 테스트 전용 `CommonTestApplication`, `UserTestApplication`으로 테스트를 실행한다
 - 커버리지 리포트: `{모듈}/build/reports/jacoco/test/html/index.html` (모듈별로 생성)
 
 ## 테스트 원칙
