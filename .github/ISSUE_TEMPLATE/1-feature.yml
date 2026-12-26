@@ -1,0 +1,33 @@
+name: 기능 구현
+description: 사용자가 쓰는 기능이나 API를 새로 만들거나 바꿀 때
+type: Feature
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: 하려는 일과 이유
+      description: 한두 문장으로 씁니다. 규칙과 API 명세는 옮겨 적지 말고 문서 번호나 링크로 연결합니다.
+      placeholder: 구매자가 고른 좌석을 결제하는 동안 다른 사람이 사지 못하게 잡아 둡니다. (SEAT-03, US-06)
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: 완료 조건
+      description: 누가 봐도 됐는지 안 됐는지 답할 수 있는 결과로 씁니다. 실패해야 하는 경우도 넣습니다.
+      placeholder: |
+        - [ ] SEAT-03의 성공과 실패 경우가 모두 테스트에 있다
+        - [ ] 같은 좌석에 동시에 요청하면 한 명만 성공한다
+        - [ ] 실패하면 어느 좌석 때문인지 응답에 나온다
+    validations:
+      required: true
+  - type: textarea
+    id: blockers
+    attributes:
+      label: 시작 전에 풀려야 하는 것
+      description: 먼저 끝나야 하는 이슈와 아직 정하지 못한 것을 씁니다. 없으면 비워 둡니다.
+      placeholder: |
+        - #30 회차 좌석 재고 생성
+        - 미정: 결제 중에 선점 시간이 끝나면 어떻게 할지. 좌석과 결제 담당이 정하기
+    validations:
+      required: false
