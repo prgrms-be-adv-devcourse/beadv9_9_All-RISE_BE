@@ -16,3 +16,16 @@ springdoc:
     operations-sorter: method
   api-docs:
     path: /v3/api-docs
+
+zari:
+  crypto:
+    # 키를 바꿀 때는 새 버전을 추가하고 active-version만 옮긴다. 이전 키를 지우면 기존 데이터를 복호화할 수 없다
+    keys:
+      PAYMENT:
+        active-version: v1
+        versions:
+          v1: ${ZARI_CRYPTO_PAYMENT_V1}
+      SETTLEMENT:
+        active-version: v1
+        versions:
+          v1: ${ZARI_CRYPTO_SETTLEMENT_V1}
