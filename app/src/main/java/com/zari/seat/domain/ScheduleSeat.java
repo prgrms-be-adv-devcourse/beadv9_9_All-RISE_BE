@@ -1,0 +1,79 @@
+package com.zari.seat.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.time.LocalDateTime;
+import java.util.Objects;
+import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Entity
+@Table(name = "schedule_seats")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class ScheduleSeat {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false)
+    private Long scheduleId;
+
+    @Column(nullable = false)
+    private Long venueSeatId;
+
+    @Column(nullable = false)
+    private Long venueSectionId;
+
+    @Column(nullable = false)
+    private String grade;
+
+    @Column(nullable = false)
+    private Long price;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private ScheduleSeatStatus status;
+
+    private UUID holdId;
+    private Long heldByUserId;
+    private LocalDateTime heldAt;
+    private LocalDateTime holdExpiresAt;
+    private Long orderId;
+    private LocalDateTime payingStartedAt;
+
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
+
+    private ScheduleSeat(
+            Long scheduleId, Long venueSeatId, Long venueSectionId, String grade, Long price) {
+        this.scheduleId = scheduleId;
+        this.venueSeatId = venueSeatId;
+        this.venueSectionId = venueSectionId;
+        this.grade = grade;
+        this.price = price;
+        this.status = ScheduleSeatStatus.AVAILABLE;
+    }
+
+    public static ScheduleSeat create(
+            Long scheduleId, Long venueSeatId, Long venueSectionId, String grade, Long price) {
+        Objects.requireNonNull(scheduleId, "scheduleId");
+        Objects.requireNonNull(venueSeatId, "venueSeatId");
+        Objects.requireNonNull(venueSectionId, "venueSectionId");
+        Objects.requireNonNull(grade, "grade");
+        Objects.requireNonNull(price, "price");
+        if (price < 0) {
+            throw new IllegalArgumentException("price must not be negative: " + price);
+        }
+        return new ScheduleSeat(scheduleId, venueSeatId, venueSectionId, grade, price);
+    }
+}
