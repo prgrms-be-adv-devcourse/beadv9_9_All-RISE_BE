@@ -21,7 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 
-// 롤백을 직접 확인해야 해서 테스트에 트랜잭션을 걸지 않고, 끝날 때마다 테이블을 비운다
+// 서비스가 실제로 커밋한 결과를 보려고 테스트에 트랜잭션을 걸지 않고, 끝날 때마다 테이블을 비운다
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 class SeatCommandApiTest {
@@ -140,29 +140,26 @@ class SeatCommandApiTest {
     }
 
     @Test
-    @DisplayName("빠진 값이나 음수 가격이 있으면 거절한다")
+    @DisplayName("빠진 값, 빈 등급, 너무 긴 등급, 음수 가격이 있으면 거절한다")
     void createWithInvalidValue() {
         // when, then
         assertInvalidSpec(command(new ScheduleSeatSpec(1L, null, "VIP", 170_000L)));
+        assertInvalidSpec(command(new ScheduleSeatSpec(1L, 100L, "", 170_000L)));
+        assertInvalidSpec(command(new ScheduleSeatSpec(1L, 100L, "  ", 170_000L)));
+        assertInvalidSpec(command(new ScheduleSeatSpec(1L, 100L, "가".repeat(31), 170_000L)));
         assertInvalidSpec(command(new ScheduleSeatSpec(1L, 100L, "VIP", -1L)));
         assertThat(jpaRepository.count()).isZero();
     }
 
-    // saveAll 한 번이 이미 한 트랜잭션이라, 이 테스트는 서비스의 @Transactional이 없어도 통과한다.
-    // 서비스에서 저장이 여러 번으로 나뉘면 그 경계를 검증하도록 보강한다
     @Test
-    @DisplayName("저장 도중 실패하면 앞서 저장한 좌석도 남지 않는다")
-    void rollbackWhenSaveFails() {
-        // given: 검사는 통과하지만 두 번째 좌석의 등급이 컬럼 길이를 넘어 DB가 거절한다
-        CreateScheduleSeatsCommand command =
-                command(
-                        new ScheduleSeatSpec(1L, 100L, "VIP", 170_000L),
-                        new ScheduleSeatSpec(2L, 100L, "V".repeat(300), 170_000L));
+    @DisplayName("등급이 30자이면 생성된다")
+    void createWithGradeOfMaxLength() {
+        // when
+        seatCommandApi.createScheduleSeats(
+                command(new ScheduleSeatSpec(1L, 100L, "가".repeat(30), 170_000L)));
 
-        // when, then
-        assertThatThrownBy(() -> seatCommandApi.createScheduleSeats(command))
-                .isInstanceOf(RuntimeException.class);
-        assertThat(jpaRepository.count()).isZero();
+        // then
+        assertThat(jpaRepository.count()).isEqualTo(1);
     }
 
     private CreateScheduleSeatsCommand command(ScheduleSeatSpec... specs) {

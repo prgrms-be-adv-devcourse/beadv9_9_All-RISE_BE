@@ -25,6 +25,8 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ScheduleSeat extends BaseTimeEntity {
 
+    public static final int GRADE_MAX_LENGTH = 30;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -38,7 +40,7 @@ public class ScheduleSeat extends BaseTimeEntity {
     @Column(nullable = false)
     private Long venueSectionId;
 
-    @Column(nullable = false, length = 30)
+    @Column(nullable = false, length = GRADE_MAX_LENGTH)
     private String grade;
 
     @Column(nullable = false)

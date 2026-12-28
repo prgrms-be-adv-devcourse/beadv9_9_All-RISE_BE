@@ -51,6 +51,8 @@ public class ScheduleSeatService {
                     || spec.venueSeatId() == null
                     || spec.venueSectionId() == null
                     || spec.grade() == null
+                    || spec.grade().isBlank()
+                    || spec.grade().length() > ScheduleSeat.GRADE_MAX_LENGTH
                     || spec.price() == null
                     || spec.price() < 0
                     || !venueSeatIds.add(spec.venueSeatId())) {
