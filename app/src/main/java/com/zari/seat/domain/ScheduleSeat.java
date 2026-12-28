@@ -79,4 +79,11 @@ public class ScheduleSeat {
         }
         return new ScheduleSeat(scheduleId, venueSeatId, venueSectionId, grade, price);
     }
+
+    /** 공연이 넘겨준 명세가 같은지 본다. 상태와 선점 정보는 좌석이 스스로 바꾸는 값이라 비교하지 않는다. */
+    public boolean hasSameSpec(Long venueSectionId, String grade, Long price) {
+        return this.venueSectionId.equals(venueSectionId)
+                && this.grade.equals(grade)
+                && this.price.equals(price);
+    }
 }
