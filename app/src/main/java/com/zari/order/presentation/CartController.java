@@ -1,5 +1,7 @@
 package com.zari.order.presentation;
 
+import com.zari.common.auth.AuthUser;
+import com.zari.common.auth.LoginUser;
 import com.zari.order.application.CartService;
 import com.zari.order.application.dto.CartResult;
 import com.zari.order.presentation.dto.AddCartItemRequest;
@@ -13,7 +15,6 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -37,11 +38,11 @@ public class CartController {
     )
     @PostMapping("/items")
     public ResponseEntity<List<CartResult.Added>> addCartItems(
-        @AuthenticationPrincipal Long userId,
+        @LoginUser AuthUser user,
         @Valid @RequestBody AddCartItemRequest request
     ) {
         List<CartResult.Added> result =
-            cartService.addCartItems(request.toCommand(userId));
+            cartService.addCartItems(request.toCommand(user.userId()));
 
         return ResponseEntity.status(HttpStatus.CREATED).body(result);
     }
@@ -52,14 +53,10 @@ public class CartController {
         description = "장바구니의 좌석 정보, 선점 만료 여부 및 총금액을 조회합니다."
     )
     @GetMapping
-    public ResponseEntity<CartResult> getCart(
-        @AuthenticationPrincipal Long userId
-    ) {
-        CartResult result = cartService.getCart(userId);
-
+    public ResponseEntity<CartResult> getCart(@LoginUser AuthUser user) {
+        CartResult result = cartService.getCart(user.userId());
         return ResponseEntity.ok(result);
     }
-
     // #40 장바구니 좌석 삭제
     @Operation(
         summary = "장바구니 좌석 삭제",
@@ -67,11 +64,11 @@ public class CartController {
     )
     @DeleteMapping("/items")
     public ResponseEntity<Void> removeCartItems(
-        @AuthenticationPrincipal Long userId,
+        @LoginUser AuthUser user,
         @RequestParam("cartItemIds")
         @NotEmpty List<@NotNull @Positive Long> cartItemIds
     ) {
-        cartService.removeCartItems(userId, cartItemIds);
+        cartService.removeCartItems(user.userId(), cartItemIds);
 
         return ResponseEntity.noContent().build();
     }
