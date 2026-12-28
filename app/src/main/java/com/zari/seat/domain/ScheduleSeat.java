@@ -1,5 +1,6 @@
 package com.zari.seat.domain;
 
+import com.zari.common.entity.BaseTimeEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -22,7 +23,7 @@ import lombok.NoArgsConstructor;
         uniqueConstraints = @UniqueConstraint(columnNames = {"schedule_id", "venue_seat_id"}))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class ScheduleSeat {
+public class ScheduleSeat extends BaseTimeEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -53,9 +54,6 @@ public class ScheduleSeat {
     private LocalDateTime holdExpiresAt;
     private Long orderId;
     private LocalDateTime payingStartedAt;
-
-    private LocalDateTime createdAt;
-    private LocalDateTime updatedAt;
 
     private ScheduleSeat(
             Long scheduleId, Long venueSeatId, Long venueSectionId, String grade, Long price) {

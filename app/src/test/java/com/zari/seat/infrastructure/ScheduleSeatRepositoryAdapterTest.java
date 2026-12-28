@@ -46,6 +46,8 @@ class ScheduleSeatRepositoryAdapterTest {
         assertThat(found.getStatus()).isEqualTo(ScheduleSeatStatus.AVAILABLE);
         assertThat(found.getHoldId()).isNull();
         assertThat(found.getOrderId()).isNull();
+        assertThat(found.getCreatedAt()).isNotNull();
+        assertThat(found.getUpdatedAt()).isNotNull();
     }
 
     @Test
