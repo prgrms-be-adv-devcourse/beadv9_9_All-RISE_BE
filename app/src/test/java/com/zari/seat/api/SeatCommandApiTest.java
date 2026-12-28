@@ -7,6 +7,8 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import com.zari.TestcontainersConfiguration;
 import com.zari.common.exception.BusinessException;
+import com.zari.seat.api.dto.CreateScheduleSeatsCommand;
+import com.zari.seat.api.dto.ScheduleSeatSpec;
 import com.zari.seat.domain.ScheduleSeat;
 import com.zari.seat.domain.ScheduleSeatStatus;
 import com.zari.seat.domain.SeatErrorCode;

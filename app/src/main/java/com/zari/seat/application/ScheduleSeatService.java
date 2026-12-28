@@ -1,8 +1,8 @@
 package com.zari.seat.application;
 
 import com.zari.common.exception.BusinessException;
-import com.zari.seat.api.CreateScheduleSeatsCommand;
-import com.zari.seat.api.ScheduleSeatSpec;
+import com.zari.seat.api.dto.CreateScheduleSeatsCommand;
+import com.zari.seat.api.dto.ScheduleSeatSpec;
 import com.zari.seat.domain.ScheduleSeat;
 import com.zari.seat.domain.ScheduleSeatRepository;
 import com.zari.seat.domain.SeatErrorCode;

@@ -1,4 +1,4 @@
-package com.zari.seat.api;
+package com.zari.seat.api.dto;
 
 import java.util.List;
 

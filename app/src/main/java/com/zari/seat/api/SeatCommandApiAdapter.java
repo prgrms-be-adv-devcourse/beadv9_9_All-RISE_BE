@@ -1,5 +1,6 @@
 package com.zari.seat.api;
 
+import com.zari.seat.api.dto.CreateScheduleSeatsCommand;
 import com.zari.seat.application.ScheduleSeatService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
