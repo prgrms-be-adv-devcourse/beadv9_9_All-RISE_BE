@@ -38,14 +38,14 @@ public class ScheduleSeat extends BaseTimeEntity {
     @Column(nullable = false)
     private Long venueSectionId;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 30)
     private String grade;
 
     @Column(nullable = false)
     private Long price;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, length = 20)
     private ScheduleSeatStatus status;
 
     private UUID holdId;
