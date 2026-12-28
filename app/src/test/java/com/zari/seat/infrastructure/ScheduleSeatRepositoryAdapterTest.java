@@ -74,4 +74,30 @@ class ScheduleSeatRepositoryAdapterTest {
         // then
         assertThat(other.getId()).isNotNull();
     }
+
+    @Test
+    @DisplayName("등급은 30자까지 저장된다")
+    void saveGradeOfMaxLength() {
+        // given: 길이 기준이 바이트가 아니라 글자 수인지 보려고 한글로 채운다
+        String grade = "가".repeat(30);
+
+        // when
+        Long id = repository.save(ScheduleSeat.create(10L, 1L, 100L, grade, 170_000L)).getId();
+        em.flush();
+        em.clear();
+
+        // then
+        assertThat(repository.findById(id).orElseThrow().getGrade()).isEqualTo(grade);
+    }
+
+    @Test
+    @DisplayName("등급이 31자이면 DB가 거절한다")
+    void saveGradeOverMaxLength() {
+        // given
+        ScheduleSeat seat = ScheduleSeat.create(10L, 1L, 100L, "가".repeat(31), 170_000L);
+
+        // when & then
+        assertThatThrownBy(() -> repository.save(seat))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
 }
