@@ -3,7 +3,6 @@ package com.zari.common.entity;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.zari.TestcontainersConfiguration;
-import com.zari.common.config.JpaAuditingConfig;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -13,10 +12,10 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 
-// @DataJpaTest는 설정 클래스를 읽지 않아서 JpaAuditingConfig를 직접 불러온다
+// JpaAuditingConfig는 TestcontainersConfiguration이 함께 불러온다
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({TestcontainersConfiguration.class, JpaAuditingConfig.class})
+@Import(TestcontainersConfiguration.class)
 class BaseTimeEntityTest {
 
     @Autowired private TestEntityManager em;
