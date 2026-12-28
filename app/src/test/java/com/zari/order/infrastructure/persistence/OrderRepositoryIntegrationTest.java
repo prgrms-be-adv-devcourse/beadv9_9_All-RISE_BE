@@ -1,8 +1,9 @@
-package com.zari;
+package com.zari.order.infrastructure.persistence;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.zari.TestcontainersConfiguration;
 import com.zari.order.domain.entity.Cart;
 import com.zari.order.domain.entity.Order;
 import com.zari.order.domain.entity.OrderItem;
@@ -86,6 +87,7 @@ class OrderRepositoryIntegrationTest {
         OrderItem.Snapshot seat =
             new OrderItem.Snapshot(
                 seatId,
+                UUID.randomUUID(),
                 2L,
                 3L,
                 4L,

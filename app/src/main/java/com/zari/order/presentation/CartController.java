@@ -21,7 +21,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 
 @Tag(name = "Cart", description = "장바구니 API")
 @RestController
@@ -68,7 +67,7 @@ public class CartController {
     )
     @DeleteMapping("/items")
     public ResponseEntity<Void> removeCartItems(
-        Long userId,
+        @AuthenticationPrincipal Long userId,
         @RequestParam("cartItemIds")
         @NotEmpty List<@NotNull @Positive Long> cartItemIds
     ) {

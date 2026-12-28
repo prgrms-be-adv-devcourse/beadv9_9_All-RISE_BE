@@ -102,6 +102,7 @@ public class OrderItem {
             throw new IllegalArgumentException("좌석 가격은 음수일 수 없습니다.");
         }
         this.scheduleSeatId = Objects.requireNonNull(seat.scheduleSeatId());
+        this.holdId = Objects.requireNonNull(seat.holdId());
         this.performanceId = Objects.requireNonNull(seat.performanceId());
         this.scheduleId = Objects.requireNonNull(seat.scheduleId());
         this.sellerId = Objects.requireNonNull(seat.sellerId());
@@ -117,6 +118,7 @@ public class OrderItem {
 
     public record Snapshot(
         Long scheduleSeatId,
+        UUID holdId,
         Long performanceId,
         Long scheduleId,
         Long sellerId,
