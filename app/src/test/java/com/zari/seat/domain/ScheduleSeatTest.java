@@ -36,4 +36,26 @@ class ScheduleSeatTest {
         assertThatThrownBy(() -> ScheduleSeat.create(10L, 1L, 100L, "VIP", -1L))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    @DisplayName("구역, 등급, 가격이 모두 같으면 같은 명세다")
+    void hasSameSpec() {
+        // given
+        ScheduleSeat seat = ScheduleSeat.create(10L, 1L, 100L, "VIP", 170_000L);
+
+        // when, then
+        assertThat(seat.hasSameSpec(100L, "VIP", 170_000L)).isTrue();
+    }
+
+    @Test
+    @DisplayName("구역, 등급, 가격 중 하나라도 다르면 다른 명세다")
+    void hasDifferentSpec() {
+        // given
+        ScheduleSeat seat = ScheduleSeat.create(10L, 1L, 100L, "VIP", 170_000L);
+
+        // when, then
+        assertThat(seat.hasSameSpec(101L, "VIP", 170_000L)).isFalse();
+        assertThat(seat.hasSameSpec(100L, "R", 170_000L)).isFalse();
+        assertThat(seat.hasSameSpec(100L, "VIP", 150_000L)).isFalse();
+    }
 }
