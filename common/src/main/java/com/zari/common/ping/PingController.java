@@ -1,5 +1,7 @@
 package com.zari.common.ping;
 
+import com.zari.common.auth.AuthUser;
+import com.zari.common.auth.LoginUser;
 import com.zari.common.exception.BusinessException;
 import com.zari.common.exception.CommonErrorCode;
 import com.zari.common.response.ApiResponse;
@@ -28,6 +30,11 @@ public class PingController {
             throw new BusinessException(CommonErrorCode.INVALID_STATE);
         }
         return ApiResponse.ok("pong");
+    }
+
+    @GetMapping("/me")
+    public ApiResponse<AuthUser> me(@LoginUser AuthUser user) {
+        return ApiResponse.ok(user);
     }
 
     @PostMapping
