@@ -14,7 +14,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** app은 회원 구현을 실행할 때만 올려서, 연결이 빠져도 컴파일은 된다. 다른 도메인이 주입받아 쓸 수 있는지 여기서 확인한다. */
+// user 모듈은 runtimeOnly라서 실제로 주입되는지 확인
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 class SellerQueryApiInAppTest {

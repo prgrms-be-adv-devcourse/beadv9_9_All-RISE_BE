@@ -16,12 +16,12 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-// 판매자를 만드는 기능(승인)이 아직 없어서 SQL로 직접 넣고, 끝날 때마다 테이블을 비운다
+// 판매자 승인 기능이 아직 없어서 SQL로 직접 저장
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 class SellerQueryApiTest {
 
-    // 1부터 붙는 판매자 ID와 겹치지 않는 값을 써서, 두 ID를 바꿔 돌려주면 테스트가 실패하게 한다
+    // 판매자 ID(1부터 증가)와 겹치지 않는 값
     private static final Long USER_ID = 100L;
     private static final Long OTHER_USER_ID = 200L;
 

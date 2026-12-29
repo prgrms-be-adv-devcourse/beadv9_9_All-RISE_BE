@@ -14,7 +14,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** 승인된 판매자. 지금은 조회에 필요한 컬럼만 있다. 상호, 정산 계좌 등은 판매자 신청·승인 기능을 만들 때 추가한다. */
+// 상호, 계좌 등 나머지 컬럼은 판매자 신청 기능에서 추가 예정
 @Entity
 @Table(name = "sellers")
 @Getter
