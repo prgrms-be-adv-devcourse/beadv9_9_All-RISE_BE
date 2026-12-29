@@ -4,6 +4,7 @@ import static com.zari.performance.domain.PerformanceImageType.POSTER;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import com.github.benmanes.caffeine.cache.Ticker;
 import com.zari.common.exception.BusinessException;
 import com.zari.performance.application.PerformanceAuthorizationService;
 import com.zari.performance.application.PerformanceImageService;
@@ -44,14 +45,15 @@ class S3PerformanceImageStorageTest {
 
     @Test
     void uploadsPrivatePosterAndSignsGetForOneHour() {
+        var credentials =
+                StaticCredentialsProvider.create(AwsBasicCredentials.create("test", "test"));
         try (var signer =
                 S3Presigner.builder()
                         .region(Region.AP_NORTHEAST_2)
-                        .credentialsProvider(
-                                StaticCredentialsProvider.create(
-                                        AwsBasicCredentials.create("test", "test")))
+                        .credentialsProvider(credentials)
                         .build()) {
-            var storage = new S3PerformanceImageStorage(client, signer, settings);
+            var urls = new S3ImageUrls(signer, credentials, settings, Ticker.systemTicker());
+            var storage = new S3PerformanceImageStorage(client, urls, settings);
             String key =
                     storage.upload(
                             POSTER, 7, S3PerformanceImageStorage.Format.PNG, new byte[] {1, 2});
@@ -73,7 +75,7 @@ class S3PerformanceImageStorageTest {
 
     private static final String KEY =
             "dev/performances/posters/7/5f579a65-d52f-4288-9455-e05dd0851f6a.jpg";
-    private final S3Presigner signer = mock(S3Presigner.class);
+    private final S3ImageUrls signer = mock(S3ImageUrls.class);
     private final S3PerformanceImageStorage storage =
             new S3PerformanceImageStorage(client, signer, settings);
     private final PerformanceImageService images =
@@ -172,11 +174,11 @@ class S3PerformanceImageStorageTest {
                                 KEY + "?X-Amz-Signature=private-value",
                                 new ConnectException("private-value")));
         try (var s3 = config.performanceImageClient(settings, credentials);
-                var presigner = config.performanceImagePresigner(settings, credentials)) {
-
+                var presigner = config.performanceImagePresigner(settings)) {
+            var urls = config.performanceImageUrls(s3, presigner, settings);
             var service =
                     new PerformanceImageService(
-                            new S3PerformanceImageStorage(s3, presigner, settings),
+                            new S3PerformanceImageStorage(s3, urls, settings),
                             mock(PerformanceAuthorizationService.class));
             assertThatThrownBy(() -> service.imageUrl(POSTER, KEY))
                     .isInstanceOf(BusinessException.class);
@@ -217,7 +219,7 @@ class S3PerformanceImageStorageTest {
 
     @Test
     void failedUploadDoesNotReturnKey() {
-        var storage = new S3PerformanceImageStorage(client, mock(S3Presigner.class), settings);
+        var storage = new S3PerformanceImageStorage(client, mock(S3ImageUrls.class), settings);
         when(client.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
                 .thenThrow(S3Exception.builder().statusCode(403).build());
         assertThatThrownBy(() ->

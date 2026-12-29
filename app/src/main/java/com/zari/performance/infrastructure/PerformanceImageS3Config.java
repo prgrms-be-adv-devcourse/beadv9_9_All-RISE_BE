@@ -1,5 +1,6 @@
 package com.zari.performance.infrastructure;
 
+import com.github.benmanes.caffeine.cache.Ticker;
 import com.zari.performance.domain.PerformanceImageType;
 import java.time.Duration;
 import java.util.Map;
@@ -10,6 +11,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import software.amazon.awssdk.auth.credentials.AwsCredentials;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
+import software.amazon.awssdk.auth.credentials.CredentialUtils;
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.core.exception.SdkException;
@@ -70,11 +72,17 @@ class PerformanceImageS3Config {
     }
 
     @Bean
-    S3Presigner performanceImagePresigner(
-            Settings settings, DefaultCredentialsProvider credentials) {
-        return S3Presigner.builder()
-                .region(Region.of(settings.region()))
-                .credentialsProvider(new ImageCredentials(credentials))
-                .build();
+    S3Presigner performanceImagePresigner(Settings settings) {
+        return S3Presigner.builder().region(Region.of(settings.region())).build();
+    }
+
+    @Bean
+    S3ImageUrls performanceImageUrls(S3Client client, S3Presigner signer, Settings settings) {
+        return new S3ImageUrls(
+                signer,
+                CredentialUtils.toCredentialsProvider(
+                        client.serviceClientConfiguration().credentialsProvider()),
+                settings,
+                Ticker.systemTicker());
     }
 }

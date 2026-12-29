@@ -9,18 +9,16 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
-import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class S3PerformanceImageStorage {
     private final S3Client client;
-    private final S3Presigner presigner;
+    private final S3ImageUrls urls;
     private final PerformanceImageS3Config.Settings settings;
 
     private static final Pattern IMAGE_PATH =
@@ -100,11 +98,6 @@ public class S3PerformanceImageStorage {
         if (ownerOf(type, key) == null) {
             throw new IllegalArgumentException("이미지 저장 경로가 올바르지 않습니다.");
         }
-        var request = GetObjectRequest.builder().bucket(settings.bucket()).key(key).build();
-        return presigner
-                .presignGetObject(
-                        p -> p.signatureDuration(settings.urlTtl()).getObjectRequest(request))
-                .url()
-                .toExternalForm();
+        return urls.get(type, key);
     }
 }
