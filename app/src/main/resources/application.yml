@@ -6,6 +6,10 @@ spring:
   config:
     # app/에서 실행해도 레포 루트의 .env를 읽게 한다. 뒤에 쓴 파일이 우선이라 가까운 .env가 이긴다
     import: optional:file:../.env[.properties],optional:file:.env[.properties]
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
   jpa:
     open-in-view: false
 
@@ -16,3 +20,10 @@ springdoc:
     operations-sorter: method
   api-docs:
     path: /v3/api-docs
+
+performance:
+  poster:
+    bucket: ${S3_BUCKET:team03-zari-s3}
+    region: ${AWS_REGION:ap-northeast-2}
+    prefix: dev/performances/posters
+    url-ttl: 15m

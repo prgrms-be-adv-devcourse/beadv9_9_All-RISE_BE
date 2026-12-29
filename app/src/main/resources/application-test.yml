@@ -2,3 +2,8 @@ spring:
   jpa:
     hibernate:
       ddl-auto: create-drop
+
+performance:
+  poster:
+    bucket: test-posters
+    prefix: test/performances/posters
