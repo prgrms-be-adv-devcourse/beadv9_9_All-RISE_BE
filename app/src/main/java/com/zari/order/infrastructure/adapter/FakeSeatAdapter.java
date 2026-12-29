@@ -22,7 +22,11 @@ public class FakeSeatAdapter implements SeatPort {
     private final Clock clock;
 
     // 회차별 좌석 선점 정보
+    // 현재 좌석별 선점 정보
     private final Map<Long, Held> holds = new HashMap<>();
+
+    // 선점 ID별 과거 선점 이력
+    private final Map<UUID, Held> holdHistory = new HashMap<>();
 
     // 테스트용 회차별 좌석 재고
     private final Map<Long, FakeSeat> scheduleSeats =
@@ -100,6 +104,10 @@ public class FakeSeatAdapter implements SeatPort {
 
         // 모든 좌석 검증 성공 후 일괄 저장
         holds.putAll(result);
+
+        // 재선점 이후에도 기존 선점 정보를 조회할 수 있도록 이력 저장
+        result.values().forEach(held -> holdHistory.put(held.holdId(), held));
+
         return result;
     }
 
@@ -110,13 +118,21 @@ public class FakeSeatAdapter implements SeatPort {
         LocalDateTime now = LocalDateTime.now(clock);
 
         for (HoldKey key : keys) {
-            Held held = holds.get(key.scheduleSeatId());
+            // 기존 선점 이력 조회
+            Held held = holdHistory.get(key.holdId());
 
-            if (held == null || !held.holdId().equals(key.holdId())) {
+            if (held == null || !held.userId().equals(userId)) {
                 continue;
             }
 
-            boolean active = held.userId().equals(userId) && held.expiresAt().isAfter(now);
+            // 현재 좌석 선점 정보 조회
+            Held current = holds.get(key.scheduleSeatId());
+
+            // 기존 선점과 현재 선점이 동일하고 만료되지 않은 경우에만 유효
+            boolean active =
+                    current != null
+                            && current.holdId().equals(key.holdId())
+                            && held.expiresAt().isAfter(now);
 
             result.put(
                     key.scheduleSeatId(),
