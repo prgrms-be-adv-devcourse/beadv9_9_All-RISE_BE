@@ -7,7 +7,6 @@ import static org.mockito.Mockito.*;
 import com.zari.TestcontainersConfiguration;
 import com.zari.performance.infrastructure.S3PerformanceImageStorage;
 import com.zari.performance.infrastructure.S3PerformanceImageStorage.Format;
-import com.zari.performance.presentation.SellerIdProvider;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.net.URI;
@@ -17,13 +16,16 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import javax.imageio.ImageIO;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 
@@ -31,13 +33,22 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
 @Import(TestcontainersConfiguration.class)
 class PosterUploadApiTest {
     @LocalServerPort int port;
-    @MockitoBean SellerIdProvider sellers;
+    @Autowired JdbcTemplate jdbc;
     @MockitoBean S3PerformanceImageStorage storage;
     private static final int LIMIT = 5 * 1024 * 1024;
 
     @BeforeEach
     void approved() {
-        when(sellers.currentSeller()).thenReturn(new SellerIdProvider.Seller(42L, true));
+        jdbc.update(
+                """
+                INSERT INTO sellers (id, user_id, status, created_at, updated_at)
+                VALUES (42, 7, 'ACTIVE', now(), now())
+                """);
+    }
+
+    @AfterEach
+    void cleanUpSeller() {
+        jdbc.update("DELETE FROM sellers WHERE user_id = 7");
     }
 
     @ParameterizedTest
@@ -103,8 +114,25 @@ class PosterUploadApiTest {
         byte[] png = image("png");
         assertThat(post(null, "p.png", png).statusCode()).isEqualTo(401);
         assertThat(post("BUYER", "p.png", png).statusCode()).isEqualTo(403);
-        when(sellers.currentSeller()).thenReturn(new SellerIdProvider.Seller(42L, false));
-        assertThat(post("SELLER", "p.png", png).statusCode()).isEqualTo(403);
+        verifyNoInteractions(storage);
+    }
+
+    @Test
+    void rejectsSuspendedSeller() throws Exception {
+        jdbc.update("UPDATE sellers SET status = 'SUSPENDED' WHERE user_id = 7");
+        assertForbiddenWithoutUpload();
+    }
+
+    @Test
+    void rejectsSellerRoleWithoutSellerRecord() throws Exception {
+        jdbc.update("DELETE FROM sellers WHERE user_id = 7");
+        assertForbiddenWithoutUpload();
+    }
+
+    private void assertForbiddenWithoutUpload() throws Exception {
+        var result = post("SELLER", "p.png", image("png"));
+        assertThat(result.statusCode()).isEqualTo(403);
+        assertThat(result.body()).contains("\"errNo\":14");
         verifyNoInteractions(storage);
     }
 

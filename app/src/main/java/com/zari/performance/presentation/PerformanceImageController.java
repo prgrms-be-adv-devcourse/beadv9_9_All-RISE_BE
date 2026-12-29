@@ -10,7 +10,8 @@ import com.zari.common.exception.CommonErrorCode;
 import com.zari.common.response.ApiResponse;
 import com.zari.performance.application.PerformanceImageService;
 import com.zari.performance.domain.PerformanceImageErrorCode;
-import java.util.Optional;
+import com.zari.user.api.SellerQueryApi;
+import com.zari.user.api.dto.SellerStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -25,7 +26,7 @@ import org.springframework.web.multipart.MultipartHttpServletRequest;
 @RequiredArgsConstructor
 public class PerformanceImageController {
     private final PerformanceImageService images;
-    private final Optional<SellerIdProvider> sellers;
+    private final SellerQueryApi sellers;
 
     public record UploadedPoster(String posterKey) {}
 
@@ -39,11 +40,9 @@ public class PerformanceImageController {
             throw new BusinessException(CommonErrorCode.NO_PERMISSION);
         }
         var seller =
-                sellers.map(SellerIdProvider::currentSeller)
+                sellers.findByUserId(user.userId())
+                        .filter(found -> found.status() == SellerStatus.ACTIVE)
                         .orElseThrow(() -> new BusinessException(CommonErrorCode.NO_PERMISSION));
-        if (!seller.approved() || seller.sellerId() == null || seller.sellerId() <= 0) {
-            throw new BusinessException(CommonErrorCode.NO_PERMISSION);
-        }
         if (file == null
                 || request.getMultiFileMap().size() != 1
                 || request.getFiles("file").size() != 1) {
