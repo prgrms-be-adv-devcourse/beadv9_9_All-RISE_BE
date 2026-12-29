@@ -1,13 +1,15 @@
 package com.zari.performance.presentation;
 
+import static com.zari.performance.domain.PerformanceImageType.POSTER;
+
 import com.zari.common.auth.AuthUser;
 import com.zari.common.auth.LoginUser;
 import com.zari.common.auth.UserRole;
 import com.zari.common.exception.BusinessException;
 import com.zari.common.exception.CommonErrorCode;
 import com.zari.common.response.ApiResponse;
-import com.zari.performance.application.PosterService;
-import com.zari.performance.domain.PosterErrorCode;
+import com.zari.performance.application.PerformanceImageService;
+import com.zari.performance.domain.PerformanceImageErrorCode;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -21,15 +23,15 @@ import org.springframework.web.multipart.MultipartHttpServletRequest;
 
 @RestController
 @RequiredArgsConstructor
-public class PosterController {
-    private final PosterService posters;
+public class PerformanceImageController {
+    private final PerformanceImageService images;
     private final Optional<SellerIdProvider> sellers;
 
     public record UploadedPoster(String posterKey) {}
 
     @PostMapping(value = "/performances/posters", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<UploadedPoster> upload(
+    public ApiResponse<UploadedPoster> uploadPoster(
             @LoginUser AuthUser user,
             @RequestPart(value = "file", required = false) MultipartFile file,
             MultipartHttpServletRequest request) {
@@ -45,8 +47,8 @@ public class PosterController {
         if (file == null
                 || request.getMultiFileMap().size() != 1
                 || request.getFiles("file").size() != 1) {
-            throw new BusinessException(PosterErrorCode.INVALID_FILE);
+            throw new BusinessException(PerformanceImageErrorCode.INVALID_FILE);
         }
-        return ApiResponse.ok(new UploadedPoster(posters.upload(seller.sellerId(), file)));
+        return ApiResponse.ok(new UploadedPoster(images.upload(POSTER, seller.sellerId(), file)));
     }
 }

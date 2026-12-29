@@ -8,5 +8,6 @@ spring:
       ddl-auto: validate
 
 performance:
-  poster:
-    prefix: prod/performances/posters
+  images:
+    prefixes:
+      poster: prod/performances/posters

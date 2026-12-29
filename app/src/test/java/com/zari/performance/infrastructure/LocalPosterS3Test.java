@@ -1,5 +1,6 @@
 package com.zari.performance.infrastructure;
 
+import static com.zari.performance.domain.PerformanceImageType.POSTER;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.awt.image.BufferedImage;
@@ -9,6 +10,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Map;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -20,22 +22,25 @@ class LocalPosterS3Test {
     @Test
     void uploadAndReadPrivatePoster() throws Exception {
         var settings =
-                new PosterS3Config.Settings(
+                new PerformanceImageS3Config.Settings(
                         "team03-zari-s3",
                         "ap-northeast-2",
-                        "dev/performances/posters/smoke",
-                        Duration.ofMinutes(2));
-        var config = new PosterS3Config();
-        try (var client = config.posterS3Client(settings);
-                var signer = config.posterPresigner(settings);
+                        Map.of(POSTER, "dev/performances/posters/smoke"),
+                        Duration.ofHours(1));
+        var config = new PerformanceImageS3Config();
+        try (var client = config.performanceImageClient(settings);
+                var signer = config.performanceImagePresigner(settings);
                 var http = HttpClient.newHttpClient()) {
-            var storage = new S3PosterStorage(client, signer, settings);
+            var storage = new S3PerformanceImageStorage(client, signer, settings);
             var data = new ByteArrayOutputStream();
             ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", data);
-            String key = storage.upload(1, S3PosterStorage.Format.PNG, data.toByteArray());
-            assertThat(storage.isOwnedPoster(1, key)).isTrue();
-            assertThat(storage.isOwnedPoster(2, key)).isFalse();
-            String signed = storage.posterUrl(key);
+            String key =
+                    storage.upload(
+                            POSTER, 1, S3PerformanceImageStorage.Format.PNG, data.toByteArray());
+            assertThat(storage.isOwnedImage(POSTER, 1, key)).isTrue();
+            assertThat(storage.isOwnedImage(POSTER, 2, key)).isFalse();
+            String signed = storage.imageUrl(POSTER, key);
+            assertThat(signed.contains("X-Amz-Expires=3600&")).isTrue();
             var response = fetch(http, signed);
             assertThat(response.statusCode()).isEqualTo(200);
             assertThat(response.body()).isEqualTo(data.toByteArray());

@@ -1,11 +1,12 @@
 package com.zari.performance.infrastructure;
 
+import static com.zari.performance.domain.PerformanceImageType.POSTER;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.zari.common.exception.BusinessException;
-import com.zari.performance.application.PosterService;
-import com.zari.performance.domain.PosterErrorCode;
+import com.zari.performance.application.PerformanceImageService;
+import com.zari.performance.domain.PerformanceImageErrorCode;
 import java.time.Duration;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -26,17 +27,17 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
-class S3PosterStorageTest {
+class S3PerformanceImageStorageTest {
     private final S3Client client = mock(S3Client.class);
-    private final PosterS3Config.Settings settings =
-            new PosterS3Config.Settings(
+    private final PerformanceImageS3Config.Settings settings =
+            new PerformanceImageS3Config.Settings(
                     "test-posters",
                     "ap-northeast-2",
-                    "dev/performances/posters",
-                    Duration.ofMinutes(15));
+                    Map.of(POSTER, "dev/performances/posters"),
+                    Duration.ofHours(1));
 
     @Test
-    void uploadsPrivatePosterAndSignsGetForFifteenMinutes() {
+    void uploadsPrivatePosterAndSignsGetForOneHour() {
         try (var signer =
                 S3Presigner.builder()
                         .region(Region.AP_NORTHEAST_2)
@@ -44,8 +45,10 @@ class S3PosterStorageTest {
                                 StaticCredentialsProvider.create(
                                         AwsBasicCredentials.create("test", "test")))
                         .build()) {
-            var storage = new S3PosterStorage(client, signer, settings);
-            String key = storage.upload(7, S3PosterStorage.Format.PNG, new byte[] {1, 2});
+            var storage = new S3PerformanceImageStorage(client, signer, settings);
+            String key =
+                    storage.upload(
+                            POSTER, 7, S3PerformanceImageStorage.Format.PNG, new byte[] {1, 2});
             var request = ArgumentCaptor.forClass(PutObjectRequest.class);
             verify(client).putObject(request.capture(), any(RequestBody.class));
             assertThat(request.getValue().bucket()).isEqualTo("test-posters");
@@ -54,18 +57,20 @@ class S3PosterStorageTest {
             assertThat(request.getValue().acl()).isNull();
             assertThat(request.getValue().metadata()).containsEntry("seller-id", "7");
             assertThat(key).startsWith("dev/performances/posters/7/").endsWith(".png");
-            assertThat(storage.posterUrl(key))
-                    .contains("/" + key + "?", "X-Amz-Expires=900", "X-Amz-Signature=");
+            assertThat(storage.imageUrl(POSTER, key))
+                    .contains("/" + key + "?", "X-Amz-Expires=3600", "X-Amz-Signature=");
             assertThatIllegalArgumentException()
-                    .isThrownBy(() -> storage.posterUrl("prod/performances/posters/7/test.png"));
+                    .isThrownBy(
+                            () -> storage.imageUrl(POSTER, "prod/performances/posters/7/test.png"));
         }
     }
 
     private static final String KEY =
             "dev/performances/posters/7/5f579a65-d52f-4288-9455-e05dd0851f6a.jpg";
     private final S3Presigner signer = mock(S3Presigner.class);
-    private final S3PosterStorage storage = new S3PosterStorage(client, signer, settings);
-    private final PosterService posters = new PosterService(storage);
+    private final S3PerformanceImageStorage storage =
+            new S3PerformanceImageStorage(client, signer, settings);
+    private final PerformanceImageService images = new PerformanceImageService(storage);
 
     @Test
     void rejectsInvalidPathsBeforeAnyAwsCall() {
@@ -82,12 +87,20 @@ class S3PosterStorageTest {
                     KEY.replace("/7/", "/7//"),
                     "https://example.org/" + KEY
                 }) {
-            assertThatThrownBy(() -> posters.verifyForRegistration(7, key))
+            assertThatThrownBy(() -> images.verifyOwnership(POSTER, 7, key))
                     .isInstanceOf(BusinessException.class);
-            assertThatIllegalArgumentException().isThrownBy(() -> posters.posterUrl(key));
+            assertThatIllegalArgumentException().isThrownBy(() -> images.imageUrl(POSTER, key));
         }
-        assertThatThrownBy(() -> posters.verifyForRegistration(70, KEY))
+        assertThatThrownBy(() -> images.verifyOwnership(POSTER, 70, KEY))
                 .isInstanceOf(BusinessException.class);
+        verifyNoInteractions(client, signer);
+    }
+
+    @Test
+    void rejectsOtherImageDirectoriesEvenForTheSameOwner() {
+        String otherKey = KEY.replace("/posters/", "/venues/");
+        assertThat(storage.isOwnedImage(POSTER, 7, otherKey)).isFalse();
+        assertThatIllegalArgumentException().isThrownBy(() -> storage.imageUrl(POSTER, otherKey));
         verifyNoInteractions(client, signer);
     }
 
@@ -106,12 +119,12 @@ class S3PosterStorageTest {
                         valid.toBuilder().metadata(Map.of()).build(),
                         valid.toBuilder().contentLength(0L).build(),
                         valid.toBuilder().contentType("image/png").build());
-        posters.verifyForRegistration(7, KEY);
+        images.verifyOwnership(POSTER, 7, KEY);
         var request = ArgumentCaptor.forClass(HeadObjectRequest.class);
         verify(client).headObject(request.capture());
         assertThat(request.getValue().bucket()).isEqualTo("test-posters");
         assertThat(request.getValue().key()).isEqualTo(KEY);
-        for (int i = 0; i < 4; i++) assertThat(storage.isOwnedPoster(7, KEY)).isFalse();
+        for (int i = 0; i < 4; i++) assertThat(storage.isOwnedImage(POSTER, 7, KEY)).isFalse();
     }
 
     @ExtendWith(OutputCaptureExtension.class)
@@ -125,15 +138,17 @@ class S3PosterStorageTest {
                                 .requestId("trace-47")
                                 .message(KEY + "?X-Amz-Signature=private-value")
                                 .build());
-        assertThatThrownBy(() -> posters.verifyForRegistration(7, KEY))
+        assertThatThrownBy(() -> images.verifyOwnership(POSTER, 7, KEY))
                 .isInstanceOfSatisfying(
                         BusinessException.class,
                         e ->
                                 assertThat(e.getErrorCode())
                                         .isEqualTo(
                                                 status == 503
-                                                        ? PosterErrorCode.VERIFICATION_FAILED
-                                                        : PosterErrorCode.INVALID_POSTER_KEY));
+                                                        ? PerformanceImageErrorCode
+                                                                .VERIFICATION_FAILED
+                                                        : PerformanceImageErrorCode
+                                                                .INVALID_IMAGE_KEY));
         assertThat(output.getAll())
                 .contains("operation=HeadObject status=" + status, "requestId=trace-47")
                 .doesNotContain(KEY, "X-Amz-Signature", "private-value");
@@ -141,10 +156,12 @@ class S3PosterStorageTest {
 
     @Test
     void failedUploadDoesNotReturnKey() {
-        var storage = new S3PosterStorage(client, mock(S3Presigner.class), settings);
+        var storage = new S3PerformanceImageStorage(client, mock(S3Presigner.class), settings);
         when(client.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
                 .thenThrow(S3Exception.builder().statusCode(403).build());
-        assertThatThrownBy(() -> storage.upload(7, S3PosterStorage.Format.JPEG, new byte[] {1}))
+        assertThatThrownBy(() ->
+                        storage.upload(
+                                POSTER, 7, S3PerformanceImageStorage.Format.JPEG, new byte[] {1}))
                 .isInstanceOf(S3Exception.class);
     }
 }

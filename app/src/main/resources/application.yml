@@ -22,8 +22,9 @@ springdoc:
     path: /v3/api-docs
 
 performance:
-  poster:
+  images:
     bucket: ${S3_BUCKET:team03-zari-s3}
     region: ${AWS_REGION:ap-northeast-2}
-    prefix: dev/performances/posters
-    url-ttl: 15m
+    prefixes:
+      poster: dev/performances/posters
+    url-ttl: 1h

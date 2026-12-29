@@ -1,11 +1,12 @@
 package com.zari.performance;
 
+import static com.zari.performance.domain.PerformanceImageType.POSTER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
 import com.zari.TestcontainersConfiguration;
-import com.zari.performance.infrastructure.S3PosterStorage;
-import com.zari.performance.infrastructure.S3PosterStorage.Format;
+import com.zari.performance.infrastructure.S3PerformanceImageStorage;
+import com.zari.performance.infrastructure.S3PerformanceImageStorage.Format;
 import com.zari.performance.presentation.SellerIdProvider;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
@@ -31,7 +32,7 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
 class PosterUploadApiTest {
     @LocalServerPort int port;
     @MockitoBean SellerIdProvider sellers;
-    @MockitoBean S3PosterStorage storage;
+    @MockitoBean S3PerformanceImageStorage storage;
     private static final int LIMIT = 5 * 1024 * 1024;
 
     @BeforeEach
@@ -44,7 +45,7 @@ class PosterUploadApiTest {
     void acceptsAllowedImages(String ext) throws Exception {
         Format format = ext.equals("png") ? Format.PNG : Format.JPEG;
         byte[] data = image(format.name());
-        when(storage.upload(42L, format, data)).thenReturn("poster-key");
+        when(storage.upload(POSTER, 42L, format, data)).thenReturn("poster-key");
         var result = post("SELLER", "poster." + ext, data);
         assertThat(result.statusCode()).isEqualTo(201);
         assertThat(result.body()).contains("\"posterKey\":\"poster-key\"");
@@ -53,19 +54,19 @@ class PosterUploadApiTest {
     @Test
     void enforcesMultipartLimit() throws Exception {
         byte[] data = Arrays.copyOf(image("png"), LIMIT);
-        when(storage.upload(eq(42L), eq(Format.PNG), any())).thenReturn("key");
+        when(storage.upload(eq(POSTER), eq(42L), eq(Format.PNG), any())).thenReturn("key");
         assertThat(post("SELLER", "poster.png", data).statusCode()).isEqualTo(201);
         var tooLarge = post("SELLER", "poster.png", new byte[LIMIT + 1]);
         assertThat(tooLarge.statusCode()).isEqualTo(413);
         assertThat(tooLarge.body()).contains("\"errNo\":2012");
-        verify(storage, times(1)).upload(anyLong(), any(), any());
+        verify(storage, times(1)).upload(eq(POSTER), anyLong(), any(), any());
     }
 
     @Test
     void acceptsExactlyTwentyFiveMillionPixels() throws Exception {
-        when(storage.upload(eq(42L), eq(Format.PNG), any())).thenReturn("key");
+        when(storage.upload(eq(POSTER), eq(42L), eq(Format.PNG), any())).thenReturn("key");
         assertThat(post("SELLER", "poster.png", binaryPng(5000, 5000)).statusCode()).isEqualTo(201);
-        verify(storage).upload(eq(42L), eq(Format.PNG), any());
+        verify(storage).upload(eq(POSTER), eq(42L), eq(Format.PNG), any());
     }
 
     @Test
@@ -109,7 +110,7 @@ class PosterUploadApiTest {
 
     @Test
     void neverReturnsKeyOnS3Error() throws Exception {
-        when(storage.upload(anyLong(), any(), any()))
+        when(storage.upload(eq(POSTER), anyLong(), any(), any()))
                 .thenThrow(S3Exception.builder().statusCode(403).build());
         var result = post("SELLER", "p.png", image("png"));
         assertThat(result.statusCode()).isEqualTo(503);

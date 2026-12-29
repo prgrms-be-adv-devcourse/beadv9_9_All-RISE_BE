@@ -4,6 +4,7 @@ spring:
       ddl-auto: create-drop
 
 performance:
-  poster:
+  images:
     bucket: test-posters
-    prefix: test/performances/posters
+    prefixes:
+      poster: test/performances/posters
