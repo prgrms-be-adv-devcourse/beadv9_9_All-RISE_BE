@@ -3,6 +3,7 @@ package com.zari.performance.infrastructure;
 import static com.zari.performance.domain.PerformanceImageType.POSTER;
 import static org.assertj.core.api.Assertions.*;
 
+import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -70,6 +71,15 @@ class S3ImageUrlsTest {
         current = AwsBasicCredentials.create("new-key", "test");
         assertThat(urls.get(POSTER, "a.jpg")).contains("X-Amz-Credential=new-key");
         assertThat(calls.get()).isEqualTo(3);
+    }
+
+    @Test
+    void signsPrivateBrowserCachePolicyForPosters() {
+        var url = URI.create(urls(60).get(POSTER, "a.jpg"));
+        assertThat(url.getQuery().split("&"))
+                .contains(
+                        "response-cache-control=private, max-age=3600, must-revalidate",
+                        "X-Amz-Expires=3600");
     }
 
     @Test

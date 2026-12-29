@@ -48,6 +48,8 @@ class LocalPosterS3Test {
             assertThat(signed.contains("X-Amz-Expires=3600&")).isTrue();
             var response = fetch(http, signed);
             assertThat(response.statusCode()).isEqualTo(200);
+            assertThat(response.headers().firstValue("Cache-Control"))
+                    .contains("private, max-age=3600, must-revalidate");
             assertThat(response.body()).isEqualTo(data.toByteArray());
             assertThat(fetch(http, signed.substring(0, signed.indexOf('?'))).statusCode())
                     .isEqualTo(403);

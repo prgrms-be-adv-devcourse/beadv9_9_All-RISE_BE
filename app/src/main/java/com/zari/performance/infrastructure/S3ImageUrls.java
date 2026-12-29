@@ -14,6 +14,8 @@ import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 final class S3ImageUrls {
+    // 공개 포스터에만 적용한다. 브라우저 캐시 시간은 이미지 응답 시점부터 계산된다.
+    private static final String POSTER_CACHE_CONTROL = "private, max-age=3600, must-revalidate";
     private static final Duration MAX_CACHE_TIME = Duration.ofMinutes(50);
     private static final Duration REFRESH_MARGIN = Duration.ofMinutes(10);
 
@@ -43,11 +45,11 @@ final class S3ImageUrls {
     }
 
     String get(PerformanceImageType type, String key) {
-        if (type != PerformanceImageType.POSTER) return sign(key).url();
-        return posters.get(key, this::sign).url();
+        if (type != PerformanceImageType.POSTER) return sign(type, key).url();
+        return posters.get(key, k -> sign(type, k)).url();
     }
 
-    private SignedUrl sign(String key) {
+    private SignedUrl sign(PerformanceImageType type, String key) {
         // 만료 시간을 검사한 자격 증명과 실제 서명에 쓰는 자격 증명을 일치시킨다.
         var current = credentials.resolveCredentials();
         var request =
@@ -55,11 +57,13 @@ final class S3ImageUrls {
                         .bucket(settings.bucket())
                         .key(key)
                         .overrideConfiguration(c ->
-                                c.credentialsProvider(StaticCredentialsProvider.create(current)))
-                        .build();
+                                c.credentialsProvider(StaticCredentialsProvider.create(current)));
+        if (type == PerformanceImageType.POSTER) {
+            request.responseCacheControl(POSTER_CACHE_CONTROL);
+        }
         var signed =
-                signer.presignGetObject(
-                        p -> p.signatureDuration(settings.urlTtl()).getObjectRequest(request));
+                signer.presignGetObject(p ->
+                        p.signatureDuration(settings.urlTtl()).getObjectRequest(request.build()));
         Instant expires = signed.expiration();
         if (current.expirationTime().isPresent()) {
             Instant sessionEnd = current.expirationTime().get();
