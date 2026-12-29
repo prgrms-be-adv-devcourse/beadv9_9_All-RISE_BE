@@ -1,0 +1,5 @@
+spring:
+  jpa:
+    hibernate:
+      # Testcontainers DB는 내장 DB가 아니라서, 지정하지 않으면 테이블이 만들어지지 않는다
+      ddl-auto: create-drop
