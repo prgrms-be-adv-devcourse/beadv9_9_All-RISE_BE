@@ -17,7 +17,6 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
-
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -25,9 +24,8 @@ import org.hibernate.annotations.CreationTimestamp;
 
 @Entity
 @Table(
-    name = "order_items",
-    uniqueConstraints =
-    @UniqueConstraint(columnNames = {"order_id", "schedule_seat_id"}))
+        name = "order_items",
+        uniqueConstraints = @UniqueConstraint(columnNames = {"order_id", "schedule_seat_id"}))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class OrderItem {
@@ -117,17 +115,17 @@ public class OrderItem {
     }
 
     public record Snapshot(
-        Long scheduleSeatId,
-        UUID holdId,
-        Long performanceId,
-        Long scheduleId,
-        Long sellerId,
-        String performanceTitle,
-        String sellerName,
-        String venueName,
-        LocalDateTime scheduleStartAt,
-        String seatLabel,
-        String seatGrade,
-        Long price,
-        BigDecimal commissionRate) {}
+            Long scheduleSeatId,
+            UUID holdId,
+            Long performanceId,
+            Long scheduleId,
+            Long sellerId,
+            String performanceTitle,
+            String sellerName,
+            String venueName,
+            LocalDateTime scheduleStartAt,
+            String seatLabel,
+            String seatGrade,
+            Long price,
+            BigDecimal commissionRate) {}
 }

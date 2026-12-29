@@ -12,13 +12,11 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import java.util.*;
-
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
-
 
 @Entity
 @Table(name = "carts")
@@ -60,11 +58,10 @@ public class Cart {
         items.add(item);
         return item;
     }
+
     public List<CartItem> removeItems(List<Long> cartItemIds) {
         Set<Long> ids = new HashSet<>(cartItemIds);
-        List<CartItem> targets = items.stream()
-            .filter(item -> ids.contains(item.getId()))
-            .toList();
+        List<CartItem> targets = items.stream().filter(item -> ids.contains(item.getId())).toList();
         if (targets.size() != ids.size()) {
             throw new BusinessException(OrderErrorCode.CART_ITEM_NOT_FOUND);
         }

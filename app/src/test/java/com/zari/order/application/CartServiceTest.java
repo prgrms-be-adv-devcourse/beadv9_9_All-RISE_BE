@@ -94,8 +94,7 @@ class CartServiceTest implements SeatPort, CartRepository {
 
         check(service.getCart(2L).items().isEmpty());
 
-        reject(OrderErrorCode.CART_NOT_FOUND,
-            () -> service.removeCartItems(2L, List.of(110L)));
+        reject(OrderErrorCode.CART_NOT_FOUND, () -> service.removeCartItems(2L, List.of(110L)));
 
         check(released.isEmpty());
     }
@@ -118,16 +117,19 @@ class CartServiceTest implements SeatPort, CartRepository {
     void validateAllBeforeBatchDelete() {
         service.addCartItems(command(10L, 12L, 13L));
 
-        reject(OrderErrorCode.CART_ITEM_NOT_FOUND,
-            () -> service.removeCartItems(1L, List.of(110L, 999L)));
+        reject(
+                OrderErrorCode.CART_ITEM_NOT_FOUND,
+                () -> service.removeCartItems(1L, List.of(110L, 999L)));
 
         check(released.isEmpty() && cart.getItems().size() == 3);
 
         service.removeCartItems(1L, List.of(110L, 112L));
 
-        check(released.equals(List.of(
-            new HoldKey(10L, holdIds.get(10L)),
-            new HoldKey(12L, holdIds.get(12L)))));
+        check(
+                released.equals(
+                        List.of(
+                                new HoldKey(10L, holdIds.get(10L)),
+                                new HoldKey(12L, holdIds.get(12L)))));
 
         check(cart.getItems().getFirst().getScheduleSeatId() == 13L);
     }
@@ -138,8 +140,7 @@ class CartServiceTest implements SeatPort, CartRepository {
         service.addCartItems(command(10L));
         failRelease = true;
 
-        assertThrows(IllegalStateException.class,
-            () -> service.removeCartItems(1L, List.of(110L)));
+        assertThrows(IllegalStateException.class, () -> service.removeCartItems(1L, List.of(110L)));
 
         check(cart.getItems().size() == 1 && saves == 1);
     }
@@ -206,8 +207,9 @@ class CartServiceTest implements SeatPort, CartRepository {
             UUID holdId = UUID.randomUUID();
             holdIds.put(id, holdId);
 
-            result.put(id, new Held(holdId, schedule, user, now,
-                now.plusMinutes(5), "A", "VIP", 5000));
+            result.put(
+                    id,
+                    new Held(holdId, schedule, user, now, now.plusMinutes(5), "A", "VIP", 5000));
 
             if (partial) {
                 break;
@@ -221,10 +223,18 @@ class CartServiceTest implements SeatPort, CartRepository {
     @Override
     public Map<Long, Detail> describe(Long user, List<HoldKey> holds) {
         return Map.of(
-            10L, new Detail(1L, "공연 A", 7L, now.plusDays(2),
-                "A", "VIP", 5000, now.plusMinutes(5), true),
-            11L, new Detail(2L, "공연 B", 8L, now.plusDays(3),
-                "B", "S", 8000, now, true));
+                10L,
+                        new Detail(
+                                1L,
+                                "공연 A",
+                                7L,
+                                now.plusDays(2),
+                                "A",
+                                "VIP",
+                                5000,
+                                now.plusMinutes(5),
+                                true),
+                11L, new Detail(2L, "공연 B", 8L, now.plusDays(3), "B", "S", 8000, now, true));
     }
 
     // 테스트용 좌석 선점 해제 및 실패 상황 재현

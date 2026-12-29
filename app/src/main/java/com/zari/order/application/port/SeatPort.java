@@ -26,10 +26,24 @@ public interface SeatPort {
 
     record HoldKey(Long scheduleSeatId, UUID holdId) {}
 
-    record Held(UUID holdId, Long scheduleId, Long userId, LocalDateTime startedAt,
-                LocalDateTime expiresAt, String seatLabel, String seatGrade, long price) {}
+    record Held(
+            UUID holdId,
+            Long scheduleId,
+            Long userId,
+            LocalDateTime startedAt,
+            LocalDateTime expiresAt,
+            String seatLabel,
+            String seatGrade,
+            long price) {}
 
-    record Detail(Long performanceId, String performanceTitle, Long scheduleId,
-                  LocalDateTime scheduleStartAt, String seatLabel, String seatGrade,
-                  long price, LocalDateTime holdExpiresAt, boolean active) {}
+    record Detail(
+            Long performanceId,
+            String performanceTitle,
+            Long scheduleId,
+            LocalDateTime scheduleStartAt,
+            String seatLabel,
+            String seatGrade,
+            long price,
+            LocalDateTime holdExpiresAt,
+            boolean active) {}
 }

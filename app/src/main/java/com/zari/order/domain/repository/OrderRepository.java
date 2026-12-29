@@ -8,12 +8,9 @@ public interface OrderRepository {
 
     Order save(Order order);
 
-    Optional<Order> findByIdAndUserId(
-        Long orderId, Long userId);
+    Optional<Order> findByIdAndUserId(Long orderId, Long userId);
 
-    Optional<Order> findByIdempotencyKeyAndUserId(
-        String idempotencyKey, Long userId);
+    Optional<Order> findByIdempotencyKeyAndUserId(String idempotencyKey, Long userId);
 
-    List<Order> findHistoryByUserId(
-        Long userId, int page, int size);
+    List<Order> findHistoryByUserId(Long userId, int page, int size);
 }

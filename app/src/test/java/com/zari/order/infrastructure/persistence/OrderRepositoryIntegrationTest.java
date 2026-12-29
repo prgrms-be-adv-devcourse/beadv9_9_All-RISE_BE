@@ -32,9 +32,7 @@ class OrderRepositoryIntegrationTest {
     @Test
     void savesCartWithSeatsAndLoadsThemTogether() {
         Cart cart = new Cart(101L);
-        cart.addItem(10L, UUID.randomUUID(),
-            LocalDateTime.of(2026, 12, 25, 12, 0)
-        );
+        cart.addItem(10L, UUID.randomUUID(), LocalDateTime.of(2026, 12, 25, 12, 0));
         carts.save(cart);
         flushAndClear();
 
@@ -85,20 +83,20 @@ class OrderRepositoryIntegrationTest {
 
     private Order order(String number, Long userId, Long seatId) {
         OrderItem.Snapshot seat =
-            new OrderItem.Snapshot(
-                seatId,
-                UUID.randomUUID(),
-                2L,
-                3L,
-                4L,
-                "공연 " + number,
-                "판매자",
-                "공연장",
-                LocalDateTime.of(2027, 1, 1, 18, 0),
-                "A열 " + seatId,
-                "VIP",
-                10000L,
-                new BigDecimal("0.1000"));
+                new OrderItem.Snapshot(
+                        seatId,
+                        UUID.randomUUID(),
+                        2L,
+                        3L,
+                        4L,
+                        "공연 " + number,
+                        "판매자",
+                        "공연장",
+                        LocalDateTime.of(2027, 1, 1, 18, 0),
+                        "A열 " + seatId,
+                        "VIP",
+                        10000L,
+                        new BigDecimal("0.1000"));
         return new Order(number, userId, "key-" + number, List.of(seat));
     }
 }

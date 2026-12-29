@@ -40,8 +40,10 @@ public class CartService {
         seatPort.lockMember(userId);
         Cart cart = cartRepository.findByUserId(userId).orElseGet(() -> new Cart(userId));
         // 장바구니 내 중복 좌석 검증
-        boolean hasDuplicateSeat = cart.getItems().stream()
-            .anyMatch(cartItem -> scheduleSeatIds.contains(cartItem.getScheduleSeatId()));
+        boolean hasDuplicateSeat =
+                cart.getItems().stream()
+                        .anyMatch(
+                                cartItem -> scheduleSeatIds.contains(cartItem.getScheduleSeatId()));
 
         if (hasDuplicateSeat) {
             throw new BusinessException(OrderErrorCode.CART_ITEM_DUPLICATED);
@@ -65,22 +67,24 @@ public class CartService {
 
         // 요청한 좌석과 실제 선점된 좌석의 일치 여부 검증
         if (!heldSeats.keySet().equals(requestedSeatIds)) {
-            List<Long> failedSeatIds = scheduleSeatIds.stream()
-                .filter(scheduleSeatId -> !heldSeats.containsKey(scheduleSeatId))
-                .toList();
+            List<Long> failedSeatIds =
+                    scheduleSeatIds.stream()
+                            .filter(scheduleSeatId -> !heldSeats.containsKey(scheduleSeatId))
+                            .toList();
 
-            throw new BusinessException(OrderErrorCode.SEAT_HOLD_FAILED,
-                "선점하지 못한 좌석입니다. " + failedSeatIds);
+            throw new BusinessException(
+                    OrderErrorCode.SEAT_HOLD_FAILED, "선점하지 못한 좌석입니다. " + failedSeatIds);
         }
 
         // 선점 정보의 유효성 검증
         for (Long scheduleSeatId : scheduleSeatIds) {
             SeatPort.Held heldSeat = heldSeats.get(scheduleSeatId);
 
-            if (heldSeat == null || !userId.equals(heldSeat.userId())
-                || !scheduleId.equals(heldSeat.scheduleId())
-                || !heldSeat.expiresAt().isAfter(heldSeat.startedAt())
-                || heldSeat.price() < 0) {
+            if (heldSeat == null
+                    || !userId.equals(heldSeat.userId())
+                    || !scheduleId.equals(heldSeat.scheduleId())
+                    || !heldSeat.expiresAt().isAfter(heldSeat.startedAt())
+                    || heldSeat.price() < 0) {
                 throw new IllegalStateException("유효하지 않은 선점 결과 " + scheduleSeatId);
             }
 
@@ -96,14 +100,18 @@ public class CartService {
         Cart savedCart = cartRepository.save(cart);
         // 새로 등록한 장바구니 항목 반환
         return savedCart.getItems().stream()
-            .filter(cartItem -> heldSeats.containsKey(cartItem.getScheduleSeatId()))
-            .map(cartItem -> {
-                SeatPort.Held heldSeat = heldSeats.get(cartItem.getScheduleSeatId());
-                return new CartResult.Added(cartItem.getId(), cartItem.getScheduleSeatId(),
-                    heldSeat.seatLabel(), heldSeat.seatGrade(), heldSeat.price(),
-                    heldSeat.expiresAt());
-            })
-            .toList();
+                .filter(cartItem -> heldSeats.containsKey(cartItem.getScheduleSeatId()))
+                .map(cartItem -> {
+                    SeatPort.Held heldSeat = heldSeats.get(cartItem.getScheduleSeatId());
+                    return new CartResult.Added(
+                            cartItem.getId(),
+                            cartItem.getScheduleSeatId(),
+                            heldSeat.seatLabel(),
+                            heldSeat.seatGrade(),
+                            heldSeat.price(),
+                            heldSeat.expiresAt());
+                })
+                .toList();
     }
 
     // 회원의 장바구니를 조회하고 좌석별 선점 만료 여부와 유효 좌석의 총금액 계산
@@ -119,28 +127,41 @@ public class CartService {
         LocalDateTime now = LocalDateTime.now(clock);
 
         // 좌석별 상세 정보 및 선점 만료 여부 확인
-        List<CartResult.Item> cartItems = cart.getItems().stream()
-            .map(cartItem -> {
-                SeatPort.Detail seatDetail = seatDetails.get(cartItem.getScheduleSeatId());
+        List<CartResult.Item> cartItems =
+                cart.getItems().stream()
+                        .map(cartItem -> {
+                            SeatPort.Detail seatDetail =
+                                    seatDetails.get(cartItem.getScheduleSeatId());
 
-                if (seatDetail == null) {
-                    throw new IllegalStateException("좌석 정보 누락 " + cartItem.getScheduleSeatId());
-                }
+                            if (seatDetail == null) {
+                                throw new IllegalStateException(
+                                        "좌석 정보 누락 " + cartItem.getScheduleSeatId());
+                            }
 
-                boolean expired = !seatDetail.active() || !now.isBefore(seatDetail.holdExpiresAt());
+                            boolean expired =
+                                    !seatDetail.active()
+                                            || !now.isBefore(seatDetail.holdExpiresAt());
 
-                return new CartResult.Item(cartItem.getId(), cartItem.getScheduleSeatId(),
-                    seatDetail.performanceId(), seatDetail.performanceTitle(),
-                    seatDetail.scheduleId(), seatDetail.scheduleStartAt(),
-                    seatDetail.seatLabel(), seatDetail.seatGrade(), seatDetail.price(),
-                    seatDetail.holdExpiresAt(), expired);
-            })
-            .toList();
+                            return new CartResult.Item(
+                                    cartItem.getId(),
+                                    cartItem.getScheduleSeatId(),
+                                    seatDetail.performanceId(),
+                                    seatDetail.performanceTitle(),
+                                    seatDetail.scheduleId(),
+                                    seatDetail.scheduleStartAt(),
+                                    seatDetail.seatLabel(),
+                                    seatDetail.seatGrade(),
+                                    seatDetail.price(),
+                                    seatDetail.holdExpiresAt(),
+                                    expired);
+                        })
+                        .toList();
         // 선점이 유효한 좌석의 총금액 계산
-        long totalAmount = cartItems.stream()
-            .filter(cartItem -> !cartItem.expired())
-            .mapToLong(CartResult.Item::price)
-            .reduce(0L, Math::addExact);
+        long totalAmount =
+                cartItems.stream()
+                        .filter(cartItem -> !cartItem.expired())
+                        .mapToLong(CartResult.Item::price)
+                        .reduce(0L, Math::addExact);
 
         return new CartResult(cart.getId(), cartItems, totalAmount);
     }
@@ -151,12 +172,15 @@ public class CartService {
         validId(userId);
         List<Long> validatedCartItemIds = validIds(cartItemIds);
         seatPort.lockMember(userId);
-        Cart cart = cartRepository.findByUserId(userId)
-            .orElseThrow(() -> new BusinessException(OrderErrorCode.CART_NOT_FOUND));
+        Cart cart =
+                cartRepository
+                        .findByUserId(userId)
+                        .orElseThrow(() -> new BusinessException(OrderErrorCode.CART_NOT_FOUND));
         Set<Long> requestedCartItemIds = new HashSet<>(validatedCartItemIds);
-        List<CartItem> targetCartItems = cart.getItems().stream()
-            .filter(cartItem -> requestedCartItemIds.contains(cartItem.getId()))
-            .toList();
+        List<CartItem> targetCartItems =
+                cart.getItems().stream()
+                        .filter(cartItem -> requestedCartItemIds.contains(cartItem.getId()))
+                        .toList();
         // 요청한 항목이 모두 본인의 장바구니에 존재하는지 검증
         if (targetCartItems.size() != validatedCartItemIds.size()) {
             throw new BusinessException(OrderErrorCode.CART_ITEM_NOT_FOUND);
@@ -171,8 +195,8 @@ public class CartService {
     // 장바구니 항목을 좌석 선점 식별 정보로 변환
     private static List<HoldKey> keys(List<CartItem> items) {
         return items.stream()
-            .map(cartItem -> new HoldKey(cartItem.getScheduleSeatId(), cartItem.getHoldId()))
-            .toList();
+                .map(cartItem -> new HoldKey(cartItem.getScheduleSeatId(), cartItem.getHoldId()))
+                .toList();
     }
 
     // 단일 ID의 유효성 검증

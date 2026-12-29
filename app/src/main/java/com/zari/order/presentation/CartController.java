@@ -32,42 +32,29 @@ public class CartController {
     private final CartService cartService;
 
     // #38 장바구니 좌석 등록
-    @Operation(
-        summary = "장바구니 좌석 등록",
-        description = "선택한 좌석을 선점하고 장바구니에 등록합니다."
-    )
+    @Operation(summary = "장바구니 좌석 등록", description = "선택한 좌석을 선점하고 장바구니에 등록합니다.")
     @PostMapping("/items")
     public ResponseEntity<List<CartResult.Added>> addCartItems(
-        @LoginUser AuthUser user,
-        @Valid @RequestBody AddCartItemRequest request
-    ) {
-        List<CartResult.Added> result =
-            cartService.addCartItems(request.toCommand(user.userId()));
+            @LoginUser AuthUser user, @Valid @RequestBody AddCartItemRequest request) {
+        List<CartResult.Added> result = cartService.addCartItems(request.toCommand(user.userId()));
 
         return ResponseEntity.status(HttpStatus.CREATED).body(result);
     }
 
     // #39 장바구니 조회
-    @Operation(
-        summary = "장바구니 조회",
-        description = "장바구니의 좌석 정보, 선점 만료 여부 및 총금액을 조회합니다."
-    )
+    @Operation(summary = "장바구니 조회", description = "장바구니의 좌석 정보, 선점 만료 여부 및 총금액을 조회합니다.")
     @GetMapping
     public ResponseEntity<CartResult> getCart(@LoginUser AuthUser user) {
         CartResult result = cartService.getCart(user.userId());
         return ResponseEntity.ok(result);
     }
+
     // #40 장바구니 좌석 삭제
-    @Operation(
-        summary = "장바구니 좌석 삭제",
-        description = "선택한 장바구니 항목을 삭제하고 좌석 선점을 해제합니다."
-    )
+    @Operation(summary = "장바구니 좌석 삭제", description = "선택한 장바구니 항목을 삭제하고 좌석 선점을 해제합니다.")
     @DeleteMapping("/items")
     public ResponseEntity<Void> removeCartItems(
-        @LoginUser AuthUser user,
-        @RequestParam("cartItemIds")
-        @NotEmpty List<@NotNull @Positive Long> cartItemIds
-    ) {
+            @LoginUser AuthUser user,
+            @RequestParam("cartItemIds") @NotEmpty List<@NotNull @Positive Long> cartItemIds) {
         cartService.removeCartItems(user.userId(), cartItemIds);
 
         return ResponseEntity.noContent().build();

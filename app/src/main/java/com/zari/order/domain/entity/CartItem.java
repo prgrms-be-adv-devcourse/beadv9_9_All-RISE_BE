@@ -13,7 +13,6 @@ import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
-
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -21,9 +20,8 @@ import org.hibernate.annotations.CreationTimestamp;
 
 @Entity
 @Table(
-    name = "cart_items",
-    uniqueConstraints =
-    @UniqueConstraint(columnNames = {"cart_id", "schedule_seat_id"}))
+        name = "cart_items",
+        uniqueConstraints = @UniqueConstraint(columnNames = {"cart_id", "schedule_seat_id"}))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class CartItem {
@@ -49,7 +47,7 @@ public class CartItem {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    CartItem(Cart cart, Long scheduleSeatId,UUID holdId, LocalDateTime holdStartedAt) {
+    CartItem(Cart cart, Long scheduleSeatId, UUID holdId, LocalDateTime holdStartedAt) {
         this.cart = Objects.requireNonNull(cart);
         this.scheduleSeatId = Objects.requireNonNull(scheduleSeatId);
         this.holdId = Objects.requireNonNull(holdId);

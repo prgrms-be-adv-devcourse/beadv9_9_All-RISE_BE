@@ -32,6 +32,6 @@ public class OrderRepositoryAdapter implements OrderRepository {
     @Override
     public List<Order> findHistoryByUserId(Long userId, int page, int size) {
         return orderJpaRepository.findByUserIdOrderByCreatedAtDescIdDesc(
-            userId, PageRequest.of(page, size));
+                userId, PageRequest.of(page, size));
     }
 }

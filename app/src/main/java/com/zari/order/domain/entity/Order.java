@@ -85,8 +85,11 @@ public class Order {
         return Collections.unmodifiableList(items);
     }
 
-    public Order(String orderNumber, Long userId, String idempotencyKey,
-        List<OrderItem.Snapshot> seats) {
+    public Order(
+            String orderNumber,
+            Long userId,
+            String idempotencyKey,
+            List<OrderItem.Snapshot> seats) {
         this.orderNumber = Objects.requireNonNull(orderNumber);
         this.userId = Objects.requireNonNull(userId);
         this.idempotencyKey = Objects.requireNonNull(idempotencyKey);

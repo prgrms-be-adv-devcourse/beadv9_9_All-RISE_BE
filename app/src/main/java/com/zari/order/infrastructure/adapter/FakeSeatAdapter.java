@@ -15,7 +15,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile({"local","test"})
+@Profile({"local", "test"})
 @RequiredArgsConstructor
 public class FakeSeatAdapter implements SeatPort {
 
@@ -25,18 +25,18 @@ public class FakeSeatAdapter implements SeatPort {
     private final Map<Long, Held> holds = new HashMap<>();
 
     // 테스트용 회차별 좌석 재고
-    private final Map<Long, FakeSeat> scheduleSeats = Map.of(
-        10L, new FakeSeat(1L, "A-10"),
-        11L, new FakeSeat(1L, "A-11"),
-        12L, new FakeSeat(1L, "A-12"),
-        13L, new FakeSeat(1L, "A-13"),
-        14L, new FakeSeat(1L, "A-14"),
-        15L, new FakeSeat(2L, "A-10"),
-        16L, new FakeSeat(2L, "A-11"),
-        17L, new FakeSeat(2L, "A-12"),
-        18L, new FakeSeat(2L, "A-13"),
-        19L, new FakeSeat(2L, "A-14")
-    );
+    private final Map<Long, FakeSeat> scheduleSeats =
+            Map.of(
+                    10L, new FakeSeat(1L, "A-10"),
+                    11L, new FakeSeat(1L, "A-11"),
+                    12L, new FakeSeat(1L, "A-12"),
+                    13L, new FakeSeat(1L, "A-13"),
+                    14L, new FakeSeat(1L, "A-14"),
+                    15L, new FakeSeat(2L, "A-10"),
+                    16L, new FakeSeat(2L, "A-11"),
+                    17L, new FakeSeat(2L, "A-12"),
+                    18L, new FakeSeat(2L, "A-13"),
+                    19L, new FakeSeat(2L, "A-14"));
 
     // 테스트용 회차 및 물리적 좌석 정보
     private record FakeSeat(Long scheduleId, String seatLabel) {}
@@ -51,11 +51,12 @@ public class FakeSeatAdapter implements SeatPort {
     public int countOccupied(Long userId, Long scheduleId) {
         LocalDateTime now = LocalDateTime.now(clock);
 
-        return (int) holds.values().stream()
-            .filter(held -> held.userId().equals(userId))
-            .filter(held -> held.scheduleId().equals(scheduleId))
-            .filter(held -> held.expiresAt().isAfter(now))
-            .count();
+        return (int)
+                holds.values().stream()
+                        .filter(held -> held.userId().equals(userId))
+                        .filter(held -> held.scheduleId().equals(scheduleId))
+                        .filter(held -> held.expiresAt().isAfter(now))
+                        .count();
     }
 
     // 회차별 좌석 존재 여부 및 선점 가능 여부 검증 후 일괄 선점
@@ -84,8 +85,17 @@ public class FakeSeatAdapter implements SeatPort {
                 throw new BusinessException(OrderErrorCode.SEAT_HOLD_FAILED);
             }
 
-            result.put(id, new Held(UUID.randomUUID(), scheduleId, userId,
-                now, now.plusMinutes(5), seat.seatLabel(), "VIP", 50000L));
+            result.put(
+                    id,
+                    new Held(
+                            UUID.randomUUID(),
+                            scheduleId,
+                            userId,
+                            now,
+                            now.plusMinutes(5),
+                            seat.seatLabel(),
+                            "VIP",
+                            50000L));
         }
 
         // 모든 좌석 검증 성공 후 일괄 저장
@@ -106,13 +116,20 @@ public class FakeSeatAdapter implements SeatPort {
                 continue;
             }
 
-            boolean active = held.userId().equals(userId)
-                && held.expiresAt().isAfter(now);
+            boolean active = held.userId().equals(userId) && held.expiresAt().isAfter(now);
 
-            result.put(key.scheduleSeatId(), new Detail(
-                1L, "테스트 공연", held.scheduleId(), now.plusDays(7),
-                held.seatLabel(), held.seatGrade(), held.price(),
-                held.expiresAt(), active));
+            result.put(
+                    key.scheduleSeatId(),
+                    new Detail(
+                            1L,
+                            "테스트 공연",
+                            held.scheduleId(),
+                            now.plusDays(7),
+                            held.seatLabel(),
+                            held.seatGrade(),
+                            held.price(),
+                            held.expiresAt(),
+                            active));
         }
 
         return result;
@@ -124,8 +141,9 @@ public class FakeSeatAdapter implements SeatPort {
         for (HoldKey key : keys) {
             Held held = holds.get(key.scheduleSeatId());
 
-            if (held != null && held.userId().equals(userId)
-                && held.holdId().equals(key.holdId())) {
+            if (held != null
+                    && held.userId().equals(userId)
+                    && held.holdId().equals(key.holdId())) {
                 holds.remove(key.scheduleSeatId());
             }
         }
