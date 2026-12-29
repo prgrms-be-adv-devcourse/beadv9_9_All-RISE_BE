@@ -28,8 +28,9 @@ class LocalPosterS3Test {
                         Map.of(POSTER, "dev/performances/posters/smoke"),
                         Duration.ofHours(1));
         var config = new PerformanceImageS3Config();
-        try (var client = config.performanceImageClient(settings);
-                var signer = config.performanceImagePresigner(settings);
+        try (var credentials = config.performanceImageCredentials();
+                var client = config.performanceImageClient(settings, credentials);
+                var signer = config.performanceImagePresigner(settings, credentials);
                 var http = HttpClient.newHttpClient()) {
             var storage = new S3PerformanceImageStorage(client, signer, settings);
             var data = new ByteArrayOutputStream();

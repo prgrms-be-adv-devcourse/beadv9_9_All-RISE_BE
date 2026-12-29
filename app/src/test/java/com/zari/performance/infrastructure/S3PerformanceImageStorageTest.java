@@ -8,6 +8,9 @@ import com.zari.common.exception.BusinessException;
 import com.zari.performance.application.PerformanceAuthorizationService;
 import com.zari.performance.application.PerformanceImageService;
 import com.zari.performance.domain.PerformanceImageErrorCode;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
 import java.time.Duration;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -18,7 +21,9 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -153,6 +158,60 @@ class S3PerformanceImageStorageTest {
                                                                 .INVALID_IMAGE_KEY));
         assertThat(output.getAll())
                 .contains("operation=HeadObject status=" + status, "requestId=trace-47")
+                .doesNotContain(KEY, "X-Amz-Signature", "private-value");
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void identifiesCredentialsWithoutLoggingProviderDetails(CapturedOutput output) {
+        var config = new PerformanceImageS3Config();
+        var credentials = mock(DefaultCredentialsProvider.class);
+        when(credentials.resolveCredentials())
+                .thenThrow(
+                        SdkClientException.create(
+                                KEY + "?X-Amz-Signature=private-value",
+                                new ConnectException("private-value")));
+        try (var s3 = config.performanceImageClient(settings, credentials);
+                var presigner = config.performanceImagePresigner(settings, credentials)) {
+
+            var service =
+                    new PerformanceImageService(
+                            new S3PerformanceImageStorage(s3, presigner, settings),
+                            mock(PerformanceAuthorizationService.class));
+            assertThatThrownBy(() -> service.imageUrl(POSTER, KEY))
+                    .isInstanceOf(BusinessException.class);
+            assertThatThrownBy(() -> service.verifyOwnership(POSTER, 7, KEY))
+                    .isInstanceOf(BusinessException.class);
+        }
+        assertThat(output.getAll())
+                .contains(
+                        "operation=PresignGetObject reason=CREDENTIALS",
+                        "operation=HeadObject reason=CREDENTIALS")
+                .doesNotContain(KEY, "X-Amz-Signature", "private-value");
+    }
+
+    @ExtendWith(OutputCaptureExtension.class)
+    @ParameterizedTest
+    @ValueSource(strings = {"NETWORK", "TIMEOUT", "DNS", "TLS", "UNKNOWN"})
+    void distinguishesClientFailuresWithoutLoggingMessages(String reason, CapturedOutput output) {
+        var cause =
+                switch (reason) {
+                    case "NETWORK" -> new ConnectException("private-value");
+                    case "TIMEOUT" -> new SocketTimeoutException("private-value");
+                    case "DNS" -> new UnknownHostException("private-value");
+                    case "TLS" -> new javax.net.ssl.SSLException("private-value");
+                    default -> new IllegalStateException("private-value");
+                };
+        when(client.headObject(any(HeadObjectRequest.class)))
+                .thenThrow(
+                        SdkClientException.create(
+                                KEY + "?X-Amz-Signature=private-value",
+                                new RuntimeException(cause)));
+
+        assertThatThrownBy(() -> images.verifyOwnership(POSTER, 7, KEY))
+                .isInstanceOf(BusinessException.class);
+        assertThat(output.getAll())
+                .contains("operation=HeadObject reason=" + reason)
                 .doesNotContain(KEY, "X-Amz-Signature", "private-value");
     }
 

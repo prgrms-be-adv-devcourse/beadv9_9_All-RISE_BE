@@ -1,5 +1,7 @@
 package com.zari.performance.application;
 
+import static com.zari.performance.infrastructure.S3ImageFailure.logFailure;
+
 import com.zari.common.auth.AuthUser;
 import com.zari.common.exception.BusinessException;
 import com.zari.performance.domain.PerformanceImageErrorCode;
@@ -12,13 +14,10 @@ import java.util.Locale;
 import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import software.amazon.awssdk.core.exception.SdkException;
-import software.amazon.awssdk.core.exception.SdkServiceException;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class PerformanceImageService {
@@ -71,19 +70,6 @@ public class PerformanceImageService {
         } catch (SdkException e) {
             logFailure("PresignGetObject", e);
             throw new BusinessException(PerformanceImageErrorCode.VERIFICATION_FAILED);
-        }
-    }
-
-    // SDK 예외 메시지에는 요청 경로나 서명 정보가 포함될 수 있다.
-    private void logFailure(String operation, SdkException e) {
-        if (e instanceof SdkServiceException service) {
-            log.error(
-                    "이미지 S3 처리 실패 operation={} status={} requestId={}",
-                    operation,
-                    service.statusCode(),
-                    service.requestId());
-        } else {
-            log.error("이미지 S3 처리 실패 operation={} type={}", operation, e.getClass().getSimpleName());
         }
     }
 
