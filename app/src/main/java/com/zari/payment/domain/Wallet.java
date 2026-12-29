@@ -1,0 +1,39 @@
+package com.zari.payment.domain;
+
+import com.zari.common.entity.BaseTimeEntity;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+/** 예치금 지갑. 회원 한 명당 하나만 있다. */
+@Getter
+@Entity
+@Table(name = "wallets")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Wallet extends BaseTimeEntity {
+
+    /** 보유 한도(원). 충전 후 잔액이 이 금액을 넘을 수 없다. */
+    public static final long BALANCE_LIMIT = 1_000_000L;
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    // 회원은 다른 도메인이라 연관관계 대신 ID만 저장한다
+    @Column(nullable = false, unique = true, updatable = false)
+    private Long userId;
+
+    @Column(nullable = false)
+    private long balance;
+
+    /** 더 충전할 수 있는 금액. 환불은 한도와 상관없이 들어와 잔액이 한도를 넘을 수 있으므로 음수 대신 0을 준다. */
+    public long chargeableAmount() {
+        return Math.max(0, BALANCE_LIMIT - balance);
+    }
+}
