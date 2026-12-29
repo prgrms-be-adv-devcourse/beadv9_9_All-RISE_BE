@@ -25,6 +25,4 @@ performance:
   images:
     bucket: ${S3_BUCKET:team03-zari-s3}
     region: ${AWS_REGION:ap-northeast-2}
-    prefixes:
-      poster: dev/performances/posters
     url-ttl: 1h
