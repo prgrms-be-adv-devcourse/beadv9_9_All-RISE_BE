@@ -10,13 +10,13 @@ import org.springframework.http.HttpStatus;
 public enum OrderErrorCode implements ErrorCode {
 
     // 장바구니
-    CART_NOT_FOUND(3001, HttpStatus.NOT_FOUND, "장바구니를 찾을 수 없어요."),
-    CART_ITEM_NOT_FOUND(3002, HttpStatus.NOT_FOUND, "장바구니에 해당 좌석이 없어요."),
-    CART_ITEM_DUPLICATED(3003, HttpStatus.CONFLICT, "이미 장바구니에 담긴 좌석이에요."),
-    CART_ITEM_EXPIRED(3004, HttpStatus.CONFLICT, "좌석 선점 시간이 만료되었어요."),
+    CART_NOT_FOUND(4001, HttpStatus.NOT_FOUND, "장바구니를 찾을 수 없어요."),
+    CART_ITEM_NOT_FOUND(4002, HttpStatus.NOT_FOUND, "장바구니에 해당 좌석이 없어요."),
+    CART_ITEM_DUPLICATED(4003, HttpStatus.CONFLICT, "이미 장바구니에 담긴 좌석이에요."),
+    CART_ITEM_EXPIRED(4004, HttpStatus.CONFLICT, "좌석 선점 시간이 만료되었어요."),
 
     // 구매 수량
-    SEAT_LIMIT_EXCEEDED(3005, HttpStatus.CONFLICT, "동일 회차는 최대 4석까지 예매할 수 있어요."),
+    SEAT_LIMIT_EXCEEDED(4005, HttpStatus.CONFLICT, "동일 회차는 최대 4석까지 예매할 수 있어요."),
     // 좌석 선점
     SEAT_HOLD_FAILED(4006, HttpStatus.CONFLICT, "좌석 선점에 실패했어요."),
     // 주문
