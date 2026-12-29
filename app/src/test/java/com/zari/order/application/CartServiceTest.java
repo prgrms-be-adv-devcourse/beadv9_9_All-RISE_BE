@@ -2,39 +2,43 @@ package com.zari.order.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.zari.common.exception.BusinessException;
 import com.zari.common.exception.CommonErrorCode;
 import com.zari.common.exception.ErrorCode;
 import com.zari.order.application.dto.AddCartItemCommand;
 import com.zari.order.application.dto.CartResult;
+import com.zari.order.application.port.MemberLockPort;
+import com.zari.order.application.port.PerformancePort;
 import com.zari.order.application.port.SeatPort;
 import com.zari.order.domain.entity.Cart;
 import com.zari.order.domain.entity.CartItem;
 import com.zari.order.domain.exception.OrderErrorCode;
 import com.zari.order.domain.repository.CartRepository;
+import com.zari.order.domain.repository.OrderRepository;
 import java.lang.reflect.Field;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-class CartServiceTest implements SeatPort, CartRepository {
+class CartServiceTest implements SeatPort, CartRepository, MemberLockPort, PerformancePort {
 
     private final Clock clock = Clock.fixed(Instant.EPOCH, ZoneOffset.UTC);
     private final LocalDateTime now = LocalDateTime.now(clock);
-    private final CartService service = new CartService(this, this, clock);
+    private final OrderRepository orderRepository = mock(OrderRepository.class);
+    private final CartService service =
+            new CartService(this, orderRepository, this, this, clock, this);
     private final Map<Long, UUID> holdIds = new HashMap<>();
 
     private Cart cart;
-    private int occupied;
+    private int heldCount;
+    private int bookingLimit = 4;
     private int saves;
     private boolean partial;
     private boolean failRelease;
@@ -43,12 +47,12 @@ class CartServiceTest implements SeatPort, CartRepository {
     @Test
     @DisplayName("동일 회차 최대 4석까지 등록하고 신규 좌석만 반환한다")
     void addAtLimitAndReturnOnlyNewSeats() {
-        occupied = 2;
+        heldCount = 2;
 
         List<CartResult.Added> added = service.addCartItems(command(10L, 11L));
 
         check(added.size() == 2 && added.getFirst().cartItemId() == 110L);
-        check(added.getFirst().holdExpiresAt().equals(now.plusMinutes(5)));
+        check(added.getFirst().holdExpiresAt().equals(now.plusMinutes(8)));
         check(cart.getItems().getFirst().getHoldStartedAt().equals(now));
         check(cart.getItems().getFirst().getHoldId().equals(holdIds.get(10L)));
     }
@@ -68,11 +72,66 @@ class CartServiceTest implements SeatPort, CartRepository {
     @Test
     @DisplayName("동일 회차 최대 예매 수량을 초과하면 등록을 거부한다")
     void rejectOverLimit() {
-        occupied = 3;
+        heldCount = 3;
 
         reject(OrderErrorCode.SEAT_LIMIT_EXCEEDED, () -> service.addCartItems(command(10L, 11L)));
 
         check(saves == 0);
+    }
+
+    @Test
+    @DisplayName("선점 수량과 구매 완료 수량을 합산하여 최대 4석까지 등록할 수 있다")
+    void addAtLimitWithPurchasedSeats() {
+        heldCount = 1;
+        when(orderRepository.countPurchasedSeats(1L, 7L)).thenReturn(2L);
+
+        List<CartResult.Added> added = service.addCartItems(command(10L));
+
+        check(added.size() == 1);
+        check(saves == 1);
+    }
+
+    @Test
+    @DisplayName("선점 수량과 구매 완료 수량의 합이 예매 제한을 초과하면 등록을 거부한다")
+    void rejectOverLimitWithPurchasedSeats() {
+        heldCount = 2;
+        when(orderRepository.countPurchasedSeats(1L, 7L)).thenReturn(2L);
+
+        reject(OrderErrorCode.SEAT_LIMIT_EXCEEDED, () -> service.addCartItems(command(10L)));
+
+        check(saves == 0);
+        check(holdIds.isEmpty());
+    }
+
+    @Test
+    @DisplayName("이미 최대 수량을 구매한 경우 추가 등록을 거부한다")
+    void rejectWhenAlreadyPurchasedAtLimit() {
+        when(orderRepository.countPurchasedSeats(1L, 7L)).thenReturn(4L);
+
+        reject(OrderErrorCode.SEAT_LIMIT_EXCEEDED, () -> service.addCartItems(command(10L)));
+
+        check(saves == 0);
+        check(holdIds.isEmpty());
+    }
+
+    @Test
+    @DisplayName("이미 3석을 구매한 경우 1석을 추가 등록할 수 있다")
+    void addOneSeatAfterPurchasingThree() {
+        when(orderRepository.countPurchasedSeats(1L, 7L)).thenReturn(3L);
+
+        List<CartResult.Added> added = service.addCartItems(command(10L));
+
+        check(added.size() == 1);
+        check(saves == 1);
+    }
+
+    @Test
+    @DisplayName("선점 및 구매 완료 좌석이 없으면 4석을 일괄 등록할 수 있다")
+    void addFourSeatsWithoutExistingSeats() {
+        List<CartResult.Added> added = service.addCartItems(command(10L, 11L, 12L, 13L));
+
+        check(added.size() == 4);
+        check(saves == 1);
     }
 
     @Test
@@ -190,12 +249,12 @@ class CartServiceTest implements SeatPort, CartRepository {
 
     // 단위 테스트에서는 실제 회원 잠금 생략
     @Override
-    public void lockMember(Long user) {}
+    public void lock(Long userId) {}
 
-    // 테스트용 기존 선점 및 예매 좌석 수 반환
+    // 테스트용 유효 선점 좌석 수 반환
     @Override
-    public int countOccupied(Long user, Long schedule) {
-        return occupied;
+    public int countHeld(Long user, Long schedule) {
+        return heldCount;
     }
 
     // 테스트용 좌석 선점 및 선점 식별자 발급
@@ -208,8 +267,7 @@ class CartServiceTest implements SeatPort, CartRepository {
             holdIds.put(id, holdId);
 
             result.put(
-                    id,
-                    new Held(holdId, schedule, user, now, now.plusMinutes(5), "A", "VIP", 5000));
+                    id, new Held(holdId, schedule, user, id, now, now.plusMinutes(8), "VIP", 5000));
 
             if (partial) {
                 break;
@@ -220,21 +278,12 @@ class CartServiceTest implements SeatPort, CartRepository {
     }
 
     // 테스트용 공연 및 좌석 상세 정보 반환
+    // 테스트용 좌석 상세 정보 및 선점 상태 반환
     @Override
     public Map<Long, Detail> describe(Long user, List<HoldKey> holds) {
         return Map.of(
-                10L,
-                        new Detail(
-                                1L,
-                                "공연 A",
-                                7L,
-                                now.plusDays(2),
-                                "A",
-                                "VIP",
-                                5000,
-                                now.plusMinutes(5),
-                                true),
-                11L, new Detail(2L, "공연 B", 8L, now.plusDays(3), "B", "S", 8000, now, true));
+                10L, new Detail(7L, 10L, "VIP", 5000, now.plusMinutes(8), true, null),
+                11L, new Detail(8L, 11L, "S", 8000, null, false, "EXPIRED"));
     }
 
     // 테스트용 좌석 선점 해제 및 실패 상황 재현
@@ -245,5 +294,61 @@ class CartServiceTest implements SeatPort, CartRepository {
         }
 
         released = keys;
+    }
+
+    // 테스트용 공연 및 회차 정보 조회
+    @Override
+    public Map<Long, ScheduleDetail> findScheduleDetails(Set<Long> scheduleIds) {
+        Map<Long, ScheduleDetail> result = new HashMap<>();
+
+        for (Long scheduleId : scheduleIds) {
+            result.put(
+                    scheduleId,
+                    new ScheduleDetail(
+                            scheduleId == 7L ? 1L : 2L,
+                            scheduleId == 7L ? "공연 A" : "공연 B",
+                            scheduleId,
+                            now.plusDays(2),
+                            bookingLimit));
+        }
+
+        return result;
+    }
+
+    // 테스트용 공연장 좌석 이름 조회
+    @Override
+    public Map<Long, String> findSeatLabels(Set<Long> venueSeatIds) {
+        Map<Long, String> result = new HashMap<>();
+
+        for (Long venueSeatId : venueSeatIds) {
+            result.put(venueSeatId, "A-" + venueSeatId);
+        }
+
+        return result;
+    }
+
+    @Test
+    @DisplayName("판매자가 최대 8석으로 설정한 경우 8석까지 등록할 수 있다")
+    void allowEightSeatsWhenBookingLimitIsEight() {
+        bookingLimit = 8;
+
+        List<CartResult.Added> added =
+                service.addCartItems(command(10L, 11L, 12L, 13L, 14L, 15L, 16L, 17L));
+
+        check(added.size() == 8);
+        check(saves == 1);
+    }
+
+    @Test
+    @DisplayName("판매자가 최대 2석으로 설정한 경우 3석 등록을 거부한다")
+    void rejectWhenExceedingCustomBookingLimit() {
+        bookingLimit = 2;
+
+        reject(
+                OrderErrorCode.SEAT_LIMIT_EXCEEDED,
+                () -> service.addCartItems(command(10L, 11L, 12L)));
+
+        check(saves == 0);
+        check(holdIds.isEmpty());
     }
 }

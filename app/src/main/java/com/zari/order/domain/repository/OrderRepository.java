@@ -13,4 +13,6 @@ public interface OrderRepository {
     Optional<Order> findByIdempotencyKeyAndUserId(String idempotencyKey, Long userId);
 
     List<Order> findHistoryByUserId(Long userId, int page, int size);
+
+    long countPurchasedSeats(Long userId, Long scheduleId);
 }

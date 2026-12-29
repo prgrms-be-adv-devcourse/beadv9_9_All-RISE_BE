@@ -4,18 +4,22 @@ import com.zari.common.exception.BusinessException;
 import com.zari.common.exception.CommonErrorCode;
 import com.zari.order.application.dto.AddCartItemCommand;
 import com.zari.order.application.dto.CartResult;
+import com.zari.order.application.port.MemberLockPort;
+import com.zari.order.application.port.PerformancePort;
 import com.zari.order.application.port.SeatPort;
 import com.zari.order.application.port.SeatPort.HoldKey;
 import com.zari.order.domain.entity.Cart;
 import com.zari.order.domain.entity.CartItem;
 import com.zari.order.domain.exception.OrderErrorCode;
 import com.zari.order.domain.repository.CartRepository;
+import com.zari.order.domain.repository.OrderRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,11 +29,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class CartService {
 
-    private static final int MAX_PER_SCHEDULE = 4;
-
     private final CartRepository cartRepository;
+    private final OrderRepository orderRepository;
     private final SeatPort seatPort;
+    private final MemberLockPort memberLockPort;
     private final Clock clock;
+    private final PerformancePort performancePort;
 
     // 좌석 중복 및 예매 수량 제한을 검증하고 좌석 선점 후 장바구니에 등록
     @Transactional(rollbackFor = Exception.class)
@@ -37,7 +42,8 @@ public class CartService {
         Long userId = validId(command.userId());
         Long scheduleId = validId(command.scheduleId());
         List<Long> scheduleSeatIds = validIds(command.scheduleSeatIds());
-        seatPort.lockMember(userId);
+        // 동일 회원의 동시 요청 직렬화
+        memberLockPort.lock(userId);
         Cart cart = cartRepository.findByUserId(userId).orElseGet(() -> new Cart(userId));
         // 장바구니 내 중복 좌석 검증
         boolean hasDuplicateSeat =
@@ -49,14 +55,24 @@ public class CartService {
             throw new BusinessException(OrderErrorCode.CART_ITEM_DUPLICATED);
         }
 
-        // 동일 회차의 예매 가능 수량 검증
-        int occupiedCount = seatPort.countOccupied(userId, scheduleId);
+        // 동일 회차의 유효 선점 수량 및 결제 완료 수량 조회
+        int heldCount = seatPort.countHeld(userId, scheduleId);
+        long purchasedCount = orderRepository.countPurchasedSeats(userId, scheduleId);
 
-        if (occupiedCount < 0) {
+        // 동일 회차의 예매 가능 수량 검증
+        if (heldCount < 0 || purchasedCount < 0) {
             throw new IllegalStateException("좌석 수 조회 결과가 음수입니다.");
         }
 
-        if (occupiedCount > MAX_PER_SCHEDULE - scheduleSeatIds.size()) {
+        // 공연별 예매 가능 수량 조회
+        PerformancePort.ScheduleDetail scheduleDetail =
+                performancePort.findScheduleDetails(Set.of(scheduleId)).get(scheduleId);
+
+        if (scheduleDetail == null) {
+            throw new BusinessException(CommonErrorCode.DATA_NOT_FOUND, "회차 정보가 없습니다.");
+        }
+
+        if (heldCount + purchasedCount + scheduleSeatIds.size() > scheduleDetail.bookingLimit()) {
             throw new BusinessException(OrderErrorCode.SEAT_LIMIT_EXCEEDED);
         }
 
@@ -98,6 +114,17 @@ public class CartService {
             cart.addItem(scheduleSeatId, heldSeat.holdId(), heldSeat.startedAt());
         }
         Cart savedCart = cartRepository.save(cart);
+        // 공연장 좌석 이름 일괄 조회
+        Set<Long> venueSeatIds =
+                heldSeats.values().stream()
+                        .map(SeatPort.Held::venueSeatId)
+                        .collect(Collectors.toSet());
+
+        Map<Long, String> seatLabels = performancePort.findSeatLabels(venueSeatIds);
+
+        if (venueSeatIds.stream().anyMatch(id -> seatLabels.get(id) == null)) {
+            throw new IllegalStateException("공연장 좌석 정보가 누락되었습니다.");
+        }
         // 새로 등록한 장바구니 항목 반환
         return savedCart.getItems().stream()
                 .filter(cartItem -> heldSeats.containsKey(cartItem.getScheduleSeatId()))
@@ -106,7 +133,7 @@ public class CartService {
                     return new CartResult.Added(
                             cartItem.getId(),
                             cartItem.getScheduleSeatId(),
-                            heldSeat.seatLabel(),
+                            seatLabels.get(heldSeat.venueSeatId()),
                             heldSeat.seatGrade(),
                             heldSeat.price(),
                             heldSeat.expiresAt());
@@ -124,6 +151,22 @@ public class CartService {
         }
         List<HoldKey> holdKeys = keys(cart.getItems());
         Map<Long, SeatPort.Detail> seatDetails = seatPort.describe(userId, holdKeys);
+        // 회차 및 공연장 좌석 ID 추출
+        Set<Long> scheduleIds =
+                seatDetails.values().stream()
+                        .map(SeatPort.Detail::scheduleId)
+                        .collect(Collectors.toSet());
+
+        Set<Long> venueSeatIds =
+                seatDetails.values().stream()
+                        .map(SeatPort.Detail::venueSeatId)
+                        .collect(Collectors.toSet());
+
+        // 공연 및 좌석 이름 일괄 조회
+        Map<Long, PerformancePort.ScheduleDetail> scheduleDetails =
+                performancePort.findScheduleDetails(scheduleIds);
+
+        Map<Long, String> seatLabels = performancePort.findSeatLabels(venueSeatIds);
         LocalDateTime now = LocalDateTime.now(clock);
 
         // 좌석별 상세 정보 및 선점 만료 여부 확인
@@ -137,19 +180,26 @@ public class CartService {
                                 throw new IllegalStateException(
                                         "좌석 정보 누락 " + cartItem.getScheduleSeatId());
                             }
+                            PerformancePort.ScheduleDetail scheduleDetail =
+                                    scheduleDetails.get(seatDetail.scheduleId());
 
+                            String seatLabel = seatLabels.get(seatDetail.venueSeatId());
+
+                            if (scheduleDetail == null || seatLabel == null) {
+                                throw new IllegalStateException("공연 또는 좌석 정보가 누락되었습니다.");
+                            }
                             boolean expired =
                                     !seatDetail.active()
+                                            || seatDetail.holdExpiresAt() == null
                                             || !now.isBefore(seatDetail.holdExpiresAt());
-
                             return new CartResult.Item(
                                     cartItem.getId(),
                                     cartItem.getScheduleSeatId(),
-                                    seatDetail.performanceId(),
-                                    seatDetail.performanceTitle(),
+                                    scheduleDetail.performanceId(),
+                                    scheduleDetail.performanceTitle(),
                                     seatDetail.scheduleId(),
-                                    seatDetail.scheduleStartAt(),
-                                    seatDetail.seatLabel(),
+                                    scheduleDetail.scheduleStartAt(),
+                                    seatLabel,
                                     seatDetail.seatGrade(),
                                     seatDetail.price(),
                                     seatDetail.holdExpiresAt(),
@@ -171,7 +221,7 @@ public class CartService {
     public void removeCartItems(Long userId, List<Long> cartItemIds) {
         validId(userId);
         List<Long> validatedCartItemIds = validIds(cartItemIds);
-        seatPort.lockMember(userId);
+        memberLockPort.lock(userId);
         Cart cart =
                 cartRepository
                         .findByUserId(userId)

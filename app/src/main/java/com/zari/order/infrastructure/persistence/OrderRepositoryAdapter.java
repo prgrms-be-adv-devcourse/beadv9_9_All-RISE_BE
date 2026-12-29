@@ -34,4 +34,10 @@ public class OrderRepositoryAdapter implements OrderRepository {
         return orderJpaRepository.findByUserIdOrderByCreatedAtDescIdDesc(
                 userId, PageRequest.of(page, size));
     }
+
+    // 동일 회차에서 해당 회원이 결제 완료한 좌석 수 조회
+    @Override
+    public long countPurchasedSeats(Long userId, Long scheduleId) {
+        return orderJpaRepository.countPurchasedSeats(userId, scheduleId);
+    }
 }
