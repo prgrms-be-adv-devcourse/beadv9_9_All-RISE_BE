@@ -31,7 +31,11 @@ public final class HashUtils {
         }
     }
 
-    /** 회원 ID나 전화번호처럼 추측하기 쉬운 값에 쓴다. 키를 모르면 같은 해시를 만들 수 없다. */
+    /**
+     * 회원 ID처럼 추측하기 쉬운 값에 쓴다. 키를 모르면 같은 해시를 만들 수 없다.
+     *
+     * <p>용도: 토스 결제창에 회원 ID 대신 넘길 customerKey를 만든다.
+     */
     public static String hmacSha256(String key, String value) {
         Objects.requireNonNull(key, "key");
         Objects.requireNonNull(value, "value");
