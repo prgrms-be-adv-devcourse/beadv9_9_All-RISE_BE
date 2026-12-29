@@ -32,6 +32,7 @@ public class AesGcmCryptoService implements CryptoService {
             KeySet keySet = properties.keys() == null ? null : properties.keys().get(purpose);
             keysByPurpose.put(purpose, loadKeys(purpose, keySet));
         }
+        validateDistinctKeys();
     }
 
     @Override
@@ -92,7 +93,7 @@ public class AesGcmCryptoService implements CryptoService {
             throws GeneralSecurityException {
         Cipher cipher = Cipher.getInstance(TRANSFORMATION);
         cipher.init(mode, key, new GCMParameterSpec(TAG_BYTES * Byte.SIZE, iv));
-        // 용도를 함께 인증해서, 두 용도의 키가 같더라도 다른 용도로 옮긴 암호문은 풀리지 않게 한다
+        // 암호문에 적힌 용도도 함께 인증해서, 용도를 바꿔 적은 암호문은 풀리지 않게 한다
         cipher.updateAAD(purpose.name().getBytes(StandardCharsets.UTF_8));
         return cipher;
     }
@@ -117,6 +118,20 @@ public class AesGcmCryptoService implements CryptoService {
             throw new CryptoException("암호문 형식이 올바르지 않습니다.");
         }
         return payload;
+    }
+
+    /** 두 용도가 같은 키를 쓰면 하나만 유출돼도 모두 풀리므로, 이전 버전 키까지 서로 다른지 확인한다. */
+    private void validateDistinctKeys() {
+        Map<SecretKey, KeyPurpose> owners = new HashMap<>();
+        keysByPurpose.forEach((purpose, keys) -> {
+            for (SecretKey key : keys.versions().values()) {
+                KeyPurpose owner = owners.putIfAbsent(key, purpose);
+                if (owner != null && owner != purpose) {
+                    throw new IllegalStateException(
+                            "용도가 다른 암호화 키는 서로 달라야 합니다: " + owner + ", " + purpose);
+                }
+            }
+        });
     }
 
     private static PurposeKeys loadKeys(KeyPurpose purpose, KeySet keySet) {
