@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.zari.common.exception.BusinessException;
+import com.zari.performance.application.PerformanceAuthorizationService;
 import com.zari.performance.application.PerformanceImageService;
 import com.zari.performance.domain.PerformanceImageErrorCode;
 import java.time.Duration;
@@ -70,7 +71,8 @@ class S3PerformanceImageStorageTest {
     private final S3Presigner signer = mock(S3Presigner.class);
     private final S3PerformanceImageStorage storage =
             new S3PerformanceImageStorage(client, signer, settings);
-    private final PerformanceImageService images = new PerformanceImageService(storage);
+    private final PerformanceImageService images =
+            new PerformanceImageService(storage, mock(PerformanceAuthorizationService.class));
 
     @Test
     void rejectsInvalidPathsBeforeAnyAwsCall() {

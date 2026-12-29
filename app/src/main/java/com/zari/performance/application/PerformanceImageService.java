@@ -1,5 +1,6 @@
 package com.zari.performance.application;
 
+import com.zari.common.auth.AuthUser;
 import com.zari.common.exception.BusinessException;
 import com.zari.performance.domain.PerformanceImageErrorCode;
 import com.zari.performance.domain.PerformanceImageType;
@@ -25,9 +26,16 @@ public class PerformanceImageService {
     // 압축된 파일 크기가 작아도 디코딩할 때 메모리를 과도하게 쓸 수 있다.
     private static final long MAX_PIXELS = 25_000_000L;
     private final S3PerformanceImageStorage storage;
+    private final PerformanceAuthorizationService authorization;
 
-    public String upload(PerformanceImageType type, long ownerId, MultipartFile file) {
-        if (file.isEmpty()) throw new BusinessException(PerformanceImageErrorCode.INVALID_FILE);
+    public String uploadPoster(AuthUser user, MultipartFile file) {
+        long sellerId = authorization.requireActiveSellerId(user);
+        return upload(PerformanceImageType.POSTER, sellerId, file);
+    }
+
+    private String upload(PerformanceImageType type, long ownerId, MultipartFile file) {
+        if (file == null || file.isEmpty())
+            throw new BusinessException(PerformanceImageErrorCode.INVALID_FILE);
         if (file.getSize() > MAX_BYTES)
             throw new BusinessException(PerformanceImageErrorCode.FILE_TOO_LARGE);
         Format format = formatOf(file.getOriginalFilename());

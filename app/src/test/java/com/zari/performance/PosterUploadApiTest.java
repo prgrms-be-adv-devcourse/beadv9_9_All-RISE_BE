@@ -2,9 +2,15 @@ package com.zari.performance;
 
 import static com.zari.performance.domain.PerformanceImageType.POSTER;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 import com.zari.TestcontainersConfiguration;
+import com.zari.common.auth.AuthUser;
+import com.zari.common.auth.UserRole;
+import com.zari.common.exception.BusinessException;
+import com.zari.common.exception.CommonErrorCode;
+import com.zari.performance.application.PerformanceImageService;
 import com.zari.performance.infrastructure.S3PerformanceImageStorage;
 import com.zari.performance.infrastructure.S3PerformanceImageStorage.Format;
 import java.awt.image.BufferedImage;
@@ -27,6 +33,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.web.multipart.MultipartFile;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -34,6 +41,7 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
 class PosterUploadApiTest {
     @LocalServerPort int port;
     @Autowired JdbcTemplate jdbc;
+    @Autowired PerformanceImageService images;
     @MockitoBean S3PerformanceImageStorage storage;
     private static final int LIMIT = 5 * 1024 * 1024;
 
@@ -114,7 +122,21 @@ class PosterUploadApiTest {
         byte[] png = image("png");
         assertThat(post(null, "p.png", png).statusCode()).isEqualTo(401);
         assertThat(post("BUYER", "p.png", png).statusCode()).isEqualTo(403);
+        assertThat(post("ADMIN", "p.png", png).statusCode()).isEqualTo(403);
         verifyNoInteractions(storage);
+    }
+
+    @Test
+    void directUploadRechecksSellerStatusBeforeReadingFile() {
+        var user = new AuthUser(7L, UserRole.SELLER);
+        var file = mock(MultipartFile.class);
+        jdbc.update("UPDATE sellers SET status = 'SUSPENDED' WHERE user_id = 7");
+
+        assertThatThrownBy(() -> images.uploadPoster(user, file))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(CommonErrorCode.NO_PERMISSION));
+        verifyNoInteractions(file, storage);
     }
 
     @Test

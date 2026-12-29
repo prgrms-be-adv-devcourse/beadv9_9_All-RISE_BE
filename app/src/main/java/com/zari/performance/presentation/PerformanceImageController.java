@@ -1,17 +1,11 @@
 package com.zari.performance.presentation;
 
-import static com.zari.performance.domain.PerformanceImageType.POSTER;
-
 import com.zari.common.auth.AuthUser;
 import com.zari.common.auth.LoginUser;
-import com.zari.common.auth.UserRole;
 import com.zari.common.exception.BusinessException;
-import com.zari.common.exception.CommonErrorCode;
 import com.zari.common.response.ApiResponse;
 import com.zari.performance.application.PerformanceImageService;
 import com.zari.performance.domain.PerformanceImageErrorCode;
-import com.zari.user.api.SellerQueryApi;
-import com.zari.user.api.dto.SellerStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -26,7 +20,6 @@ import org.springframework.web.multipart.MultipartHttpServletRequest;
 @RequiredArgsConstructor
 public class PerformanceImageController {
     private final PerformanceImageService images;
-    private final SellerQueryApi sellers;
 
     public record UploadedPoster(String posterKey) {}
 
@@ -36,18 +29,11 @@ public class PerformanceImageController {
             @LoginUser AuthUser user,
             @RequestPart(value = "file", required = false) MultipartFile file,
             MultipartHttpServletRequest request) {
-        if (user.role() != UserRole.SELLER) {
-            throw new BusinessException(CommonErrorCode.NO_PERMISSION);
-        }
-        var seller =
-                sellers.findByUserId(user.userId())
-                        .filter(found -> found.status() == SellerStatus.ACTIVE)
-                        .orElseThrow(() -> new BusinessException(CommonErrorCode.NO_PERMISSION));
         if (file == null
                 || request.getMultiFileMap().size() != 1
                 || request.getFiles("file").size() != 1) {
             throw new BusinessException(PerformanceImageErrorCode.INVALID_FILE);
         }
-        return ApiResponse.ok(new UploadedPoster(images.upload(POSTER, seller.sellerId(), file)));
+        return ApiResponse.ok(new UploadedPoster(images.uploadPoster(user, file)));
     }
 }
