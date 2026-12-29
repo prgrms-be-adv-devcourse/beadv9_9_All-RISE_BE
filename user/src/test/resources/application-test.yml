@@ -1,3 +1,9 @@
+spring:
+  jpa:
+    hibernate:
+      # 없으면 테스트 DB에 테이블이 안 생김
+      ddl-auto: create-drop
+
 zari:
   crypto:
     # 테스트 전용 키. CI에는 .env가 없어서 여기에 둔다. 실제 데이터에는 쓰지 않는다
