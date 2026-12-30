@@ -175,7 +175,7 @@ class S3PerformanceImageStorageTest {
                                 new ConnectException("private-value")));
         try (var s3 = config.performanceImageClient(settings, credentials);
                 var presigner = config.performanceImagePresigner(settings)) {
-            var urls = config.performanceImageUrls(s3, presigner, settings);
+            var urls = config.performanceImageUrls(credentials, presigner, settings);
             var service =
                     new PerformanceImageService(
                             new S3PerformanceImageStorage(s3, urls, settings),

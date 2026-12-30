@@ -35,7 +35,7 @@ class LocalPosterS3Test {
             var storage =
                     new S3PerformanceImageStorage(
                             client,
-                            config.performanceImageUrls(client, signer, settings),
+                            config.performanceImageUrls(credentials, signer, settings),
                             settings);
             var data = new ByteArrayOutputStream();
             ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", data);

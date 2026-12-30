@@ -11,7 +11,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import software.amazon.awssdk.auth.credentials.AwsCredentials;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
-import software.amazon.awssdk.auth.credentials.CredentialUtils;
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.core.exception.SdkException;
@@ -77,12 +76,9 @@ class PerformanceImageS3Config {
     }
 
     @Bean
-    S3ImageUrls performanceImageUrls(S3Client client, S3Presigner signer, Settings settings) {
+    S3ImageUrls performanceImageUrls(
+            DefaultCredentialsProvider credentials, S3Presigner signer, Settings settings) {
         return new S3ImageUrls(
-                signer,
-                CredentialUtils.toCredentialsProvider(
-                        client.serviceClientConfiguration().credentialsProvider()),
-                settings,
-                Ticker.systemTicker());
+                signer, new ImageCredentials(credentials), settings, Ticker.systemTicker());
     }
 }
