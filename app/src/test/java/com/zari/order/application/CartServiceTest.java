@@ -309,7 +309,10 @@ class CartServiceTest implements SeatPort, CartRepository, MemberLockPort, Perfo
                             scheduleId == 7L ? "공연 A" : "공연 B",
                             scheduleId,
                             now.plusDays(2),
-                            bookingLimit));
+                            bookingLimit,
+                            1L, // sellerId
+                            "테스트 공연장" // venueName
+                            ));
         }
 
         return result;

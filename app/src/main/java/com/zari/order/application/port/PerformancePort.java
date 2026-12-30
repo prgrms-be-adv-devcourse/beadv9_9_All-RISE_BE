@@ -17,5 +17,7 @@ public interface PerformancePort {
             String performanceTitle,
             Long scheduleId,
             LocalDateTime scheduleStartAt,
-            int bookingLimit) {}
+            int bookingLimit,
+            Long sellerId,
+            String venueName) {}
 }

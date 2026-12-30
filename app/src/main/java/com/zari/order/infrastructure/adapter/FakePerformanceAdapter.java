@@ -21,6 +21,9 @@ public class FakePerformanceAdapter implements PerformancePort {
         this.scheduleStartAt = LocalDateTime.now(clock).plusDays(7);
     }
 
+    Long sellerId = 1L;
+    String venueName = "테스트 공연장";
+
     // 테스트용 공연 및 회차 정보 일괄 조회
     @Override
     public Map<Long, ScheduleDetail> findScheduleDetails(Set<Long> scheduleIds) {
@@ -30,7 +33,13 @@ public class FakePerformanceAdapter implements PerformancePort {
             result.put(
                     scheduleId,
                     new ScheduleDetail(
-                            1L, "테스트 공연", scheduleId, scheduleStartAt, DEFAULT_BOOKING_LIMIT));
+                            1L,
+                            "테스트 공연",
+                            scheduleId,
+                            scheduleStartAt,
+                            DEFAULT_BOOKING_LIMIT,
+                            sellerId,
+                            venueName));
         }
 
         return result;
