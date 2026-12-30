@@ -77,7 +77,7 @@ class PosterUploadApiTest {
         assertThat(post("SELLER", "poster.png", data).statusCode()).isEqualTo(201);
         var tooLarge = post("SELLER", "poster.png", new byte[LIMIT + 1]);
         assertThat(tooLarge.statusCode()).isEqualTo(413);
-        assertThat(tooLarge.body()).contains("\"errNo\":2012");
+        assertThat(tooLarge.body()).contains("\"errNo\":2202");
         verify(storage, times(1)).upload(eq(POSTER), anyLong(), any(), any());
     }
 
@@ -94,7 +94,7 @@ class PosterUploadApiTest {
         assertThat(bytes.length).isLessThan(LIMIT);
         var response = post("SELLER", "poster.png", bytes);
         assertThat(response.statusCode()).isEqualTo(400);
-        assertThat(response.body()).contains("\"errNo\":2015");
+        assertThat(response.body()).contains("\"errNo\":2205");
         verifyNoInteractions(storage);
     }
 
@@ -164,7 +164,7 @@ class PosterUploadApiTest {
                 .thenThrow(S3Exception.builder().statusCode(403).build());
         var result = post("SELLER", "p.png", image("png"));
         assertThat(result.statusCode()).isEqualTo(503);
-        assertThat(result.body()).contains("\"errNo\":2014").doesNotContain("posterKey");
+        assertThat(result.body()).contains("\"errNo\":2204").doesNotContain("posterKey");
     }
 
     private byte[] image(String format) throws Exception {
