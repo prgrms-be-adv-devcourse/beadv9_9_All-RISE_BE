@@ -4,13 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.zari.TestcontainersConfiguration;
+import com.zari.common.crypto.HashUtils;
 import com.zari.order.domain.entity.Cart;
 import com.zari.order.domain.entity.Order;
 import com.zari.order.domain.entity.OrderItem;
 import com.zari.order.domain.repository.CartRepository;
 import com.zari.order.domain.repository.OrderRepository;
 import jakarta.persistence.EntityManager;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -95,8 +95,7 @@ class OrderRepositoryIntegrationTest {
                         LocalDateTime.of(2027, 1, 1, 18, 0),
                         "A열 " + seatId,
                         "VIP",
-                        10000L,
-                        new BigDecimal("0.1000"));
-        return new Order(number, userId, "key-" + number, List.of(seat));
+                        10000L);
+        return new Order(number, userId, "key-" + number, HashUtils.sha256("10"), List.of(seat));
     }
 }

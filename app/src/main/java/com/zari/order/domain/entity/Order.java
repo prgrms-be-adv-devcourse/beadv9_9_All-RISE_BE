@@ -52,6 +52,9 @@ public class Order {
     @Column(name = "idempotency_key", nullable = false, unique = true, length = 100)
     private String idempotencyKey;
 
+    @Column(name = "request_hash", nullable = false, length = 64, updatable = false)
+    private String requestHash;
+
     @Column(name = "failure_code", length = 50)
     private String failureCode;
 
@@ -89,10 +92,12 @@ public class Order {
             String orderNumber,
             Long userId,
             String idempotencyKey,
+            String requestHash,
             List<OrderItem.Snapshot> seats) {
         this.orderNumber = Objects.requireNonNull(orderNumber);
         this.userId = Objects.requireNonNull(userId);
         this.idempotencyKey = Objects.requireNonNull(idempotencyKey);
+        this.requestHash = Objects.requireNonNull(requestHash);
 
         if (seats == null || seats.isEmpty()) {
             throw new BusinessException(OrderErrorCode.ORDER_EMPTY);
@@ -111,5 +116,12 @@ public class Order {
         }
 
         this.totalAmount = total;
+    }
+
+    // 최초 주문 요청과 재요청의 내용이 동일한지 검증
+    public void validateRequestHash(String requestHash) {
+        if (!this.requestHash.equals(requestHash)) {
+            throw new BusinessException(OrderErrorCode.IDEMPOTENCY_KEY_CONFLICT);
+        }
     }
 }
