@@ -6,3 +6,8 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
+
+performance:
+  images:
+    prefixes:
+      poster: prod/performances/posters
