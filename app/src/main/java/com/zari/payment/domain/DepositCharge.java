@@ -27,6 +27,8 @@ import lombok.NoArgsConstructor;
 public class DepositCharge extends BaseTimeEntity {
 
     private static final long MIN_AMOUNT = 10_000L;
+    // 금액을 잘못 입력해 크게 충전하는 일을 막는다
+    private static final long MAX_AMOUNT = 300_000L;
     private static final long AMOUNT_UNIT = 1_000L;
 
     @Id
@@ -68,6 +70,10 @@ public class DepositCharge extends BaseTimeEntity {
     private static void validateAmount(long amount) {
         if (amount < MIN_AMOUNT) {
             throw new BusinessException(CommonErrorCode.INVALID_PARAMETER, "최소 충전 금액은 10,000원입니다.");
+        }
+        if (amount > MAX_AMOUNT) {
+            throw new BusinessException(
+                    CommonErrorCode.INVALID_PARAMETER, "1회 최대 충전 금액은 300,000원입니다.");
         }
         if (amount % AMOUNT_UNIT != 0) {
             throw new BusinessException(

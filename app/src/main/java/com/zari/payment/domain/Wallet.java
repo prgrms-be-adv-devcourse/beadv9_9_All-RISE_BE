@@ -1,6 +1,8 @@
 package com.zari.payment.domain;
 
 import com.zari.common.entity.BaseTimeEntity;
+import com.zari.common.exception.BusinessException;
+import com.zari.common.exception.CommonErrorCode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -35,5 +37,13 @@ public class Wallet extends BaseTimeEntity {
     /** 더 충전할 수 있는 금액. 환불은 한도와 상관없이 들어와 잔액이 한도를 넘을 수 있으므로 음수 대신 0을 준다. */
     public long chargeableAmount() {
         return Math.max(0, BALANCE_LIMIT - balance);
+    }
+
+    /** 충전하면 보유 한도를 넘는지 확인한다. 요청 여러 건이 함께 통과할 수 있어서 요청할 때와 승인할 때 모두 확인한다. */
+    public void validateChargeable(long amount) {
+        if (amount > chargeableAmount()) {
+            throw new BusinessException(
+                    CommonErrorCode.INVALID_STATE, "예치금은 1,000,000원까지 보유할 수 있습니다. 충전 금액을 줄여 주십시오.");
+        }
     }
 }

@@ -15,8 +15,8 @@ class DepositChargeTest {
     private static final Long WALLET_ID = 10L;
 
     @ParameterizedTest(name = "{0}원")
-    @ValueSource(longs = {10_000, 11_000, 25_000, 31_000, 50_000, 51_000, 100_000, 1_000_000})
-    @DisplayName("10,000원 이상이고 1,000원 단위면 계좌이체 충전 요청이 만들어진다")
+    @ValueSource(longs = {10_000, 11_000, 25_000, 31_000, 50_000, 51_000, 100_000, 300_000})
+    @DisplayName("10,000원 이상 300,000원 이하이고 1,000원 단위면 계좌이체 충전 요청이 만들어진다")
     void request(long amount) {
         // when
         DepositCharge charge = DepositCharge.request(WALLET_ID, amount);
@@ -40,7 +40,18 @@ class DepositChargeTest {
     }
 
     @ParameterizedTest(name = "{0}원")
-    @ValueSource(longs = {10_001, 10_010, 10_500, 25_500, 999_999})
+    @ValueSource(longs = {300_001, 301_000, 1_000_000})
+    @DisplayName("300,000원을 넘으면 1회 최대 금액을 안내하며 실패한다")
+    void aboveMaximum(long amount) {
+        assertThatThrownBy(() -> DepositCharge.request(WALLET_ID, amount))
+                .isInstanceOf(BusinessException.class)
+                .hasMessage("1회 최대 충전 금액은 300,000원입니다.")
+                .extracting("errorCode")
+                .isEqualTo(CommonErrorCode.INVALID_PARAMETER);
+    }
+
+    @ParameterizedTest(name = "{0}원")
+    @ValueSource(longs = {10_001, 10_010, 10_500, 25_500, 299_999})
     @DisplayName("1,000원 단위가 아니면 단위를 안내하며 실패한다")
     void invalidUnit(long amount) {
         assertThatThrownBy(() -> DepositCharge.request(WALLET_ID, amount))

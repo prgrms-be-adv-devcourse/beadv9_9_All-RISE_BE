@@ -12,6 +12,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -76,7 +77,7 @@ class DepositChargeServiceTest {
     }
 
     @ParameterizedTest(name = "잔액 {0}원, 충전 {1}원")
-    @CsvSource({"0, 1000000", "500000, 500000", "990000, 10000"})
+    @CsvSource({"700000, 300000", "950000, 50000", "990000, 10000"})
     @DisplayName("충전 후 잔액이 딱 1,000,000원이면 요청할 수 있다")
     void upToBalanceLimit(long balance, long amount) {
         // given
@@ -90,13 +91,7 @@ class DepositChargeServiceTest {
     }
 
     @ParameterizedTest(name = "잔액 {0}원, 충전 {1}원")
-    @CsvSource({
-        "0, 1001000",
-        "500000, 501000",
-        "991000, 10000",
-        "1000000, 10000",
-        "1050000, 10000"
-    })
+    @CsvSource({"701000, 300000", "991000, 10000", "1000000, 10000", "1050000, 10000"})
     @DisplayName("충전 후 잔액이 1,000,000원을 넘으면 실패하고 충전 건을 남기지 않는다")
     void overBalanceLimit(long balance, long amount) {
         // given
@@ -110,10 +105,11 @@ class DepositChargeServiceTest {
         assertThat(countCharges()).isZero();
     }
 
-    @Test
+    @ParameterizedTest(name = "{0}원")
+    @ValueSource(longs = {9_000, 301_000})
     @DisplayName("금액이 규칙에 맞지 않으면 충전 건을 남기지 않는다")
-    void invalidAmount() {
-        assertThatThrownBy(() -> depositChargeService.request(USER_ID, 9_000L))
+    void invalidAmount(long amount) {
+        assertThatThrownBy(() -> depositChargeService.request(USER_ID, amount))
                 .isInstanceOf(BusinessException.class);
         assertThat(countCharges()).isZero();
     }
