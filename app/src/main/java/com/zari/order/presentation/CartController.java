@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.*;
 
 @Tag(name = "Cart", description = "장바구니 API")
 @RestController
-@RequestMapping("/carts")
+@RequestMapping("/cart")
 @RequiredArgsConstructor
 public class CartController {
 
