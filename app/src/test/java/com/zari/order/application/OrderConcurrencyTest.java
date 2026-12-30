@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.zari.TestcontainersConfiguration;
 import com.zari.common.exception.BusinessException;
 import com.zari.order.application.dto.CreateOrderCommand;
 import com.zari.order.application.dto.CreateOrderResult;
@@ -32,14 +33,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
 // 실제 PostgreSQL과 회원 락 사용. 테스트 메서드에 @Transactional을 붙이지 않는다.
 @SpringBootTest
-@ActiveProfiles("local")
+@Import(TestcontainersConfiguration.class)
 class OrderConcurrencyTest {
 
     private static final int THREAD_COUNT = 20;
