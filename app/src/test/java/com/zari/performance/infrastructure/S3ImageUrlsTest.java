@@ -64,14 +64,14 @@ class S3ImageUrlsTest {
 
     @Test
     void reusesByObjectKeyAndRefreshesWithoutExtendingOnRead() {
-        var urls = urls(60);
+        var urls = urls(120);
         String first = urls.get(POSTER, "a.jpg");
         assertThat(first).contains("X-Amz-Credential=poster");
         assertThat(urls.get(POSTER, "b.jpg")).isNotEqualTo(first);
-        nanos.set(Duration.ofMinutes(49).toNanos());
+        nanos.set(Duration.ofMinutes(59).toNanos());
         assertThat(urls.get(POSTER, "a.jpg")).isEqualTo(first);
         assertThat(calls.get()).isEqualTo(2);
-        nanos.set(Duration.ofMinutes(50).toNanos());
+        nanos.set(Duration.ofMinutes(60).toNanos());
         current = AwsBasicCredentials.create("new-key", "test");
         assertThat(urls.get(POSTER, "a.jpg")).contains("X-Amz-Credential=new-key");
         assertThat(calls.get()).isEqualTo(3);
@@ -79,16 +79,25 @@ class S3ImageUrlsTest {
 
     @Test
     void signsPrivateBrowserCachePolicyForPosters() {
-        var url = URI.create(urls(60).get(POSTER, "a.jpg"));
+        var url = URI.create(urls(120).get(POSTER, "a.jpg"));
         assertThat(url.getQuery().split("&"))
                 .contains(
                         "response-cache-control=private, max-age=3600, must-revalidate",
-                        "X-Amz-Expires=3600");
+                        "X-Amz-Expires=7200");
+    }
+
+    @Test
+    void capsReuseAtOneHourEvenForLongerSignatures() {
+        var urls = urls(180);
+        urls.get(POSTER, "a.jpg");
+        nanos.set(Duration.ofHours(1).toNanos());
+        urls.get(POSTER, "a.jpg");
+        assertThat(calls.get()).isEqualTo(2);
     }
 
     @Test
     void shortUrlLifetimeLimitsCaching() {
-        var urls = urls(15);
+        var urls = urls(65);
         urls.get(POSTER, "a.jpg");
         nanos.set(Duration.ofMinutes(5).toNanos());
         urls.get(POSTER, "a.jpg");
@@ -96,36 +105,44 @@ class S3ImageUrlsTest {
     }
 
     @Test
-    void sessionExpiryLimitsCaching() {
-        current =
-                AwsSessionCredentials.builder()
-                        .accessKeyId("temp")
-                        .secretAccessKey("test")
-                        .sessionToken("token")
-                        .expirationTime(Instant.now().plusSeconds(1200))
-                        .build();
-        var urls = urls(60);
-        urls.get(POSTER, "a.jpg");
-        nanos.set(Duration.ofMinutes(9).toNanos());
-        urls.get(POSTER, "a.jpg");
-        assertThat(calls.get()).isOne();
-        nanos.set(Duration.ofMinutes(10).toNanos());
-        urls.get(POSTER, "a.jpg");
+    void switchesToRenewedRoleCredentialsAnHourBeforeSessionExpiry() {
+        current = session("old-role", Instant.now().plus(Duration.ofMinutes(90)));
+        var urls = urls(120);
+        String first = urls.get(POSTER, "a.jpg");
+        assertThat(first).contains("X-Amz-Credential=old-role");
+        current = session("new-role", Instant.now().plus(Duration.ofHours(6)));
+        nanos.set(Duration.ofMinutes(29).toNanos());
+        assertThat(urls.get(POSTER, "a.jpg")).isEqualTo(first);
+        nanos.set(Duration.ofMinutes(30).toNanos());
+        assertThat(urls.get(POSTER, "a.jpg")).contains("X-Amz-Credential=new-role");
         assertThat(calls.get()).isEqualTo(2);
     }
 
+    @Test
+    void rejectsExpiredSessionAndRecoversOnNextRequest() {
+        current = session("expired", Instant.now().minusSeconds(1));
+        var urls = urls(120);
+        assertThatThrownBy(() -> urls.get(POSTER, "a.jpg")).isInstanceOf(SdkClientException.class);
+        current = session("renewed", Instant.now().plus(Duration.ofHours(6)));
+        assertThat(urls.get(POSTER, "a.jpg")).contains("X-Amz-Credential=renewed");
+        assertThat(calls.get()).isEqualTo(2);
+    }
+
+    private AwsSessionCredentials session(String id, Instant expiry) {
+        return AwsSessionCredentials.builder()
+                .accessKeyId(id)
+                .secretAccessKey("test")
+                .sessionToken("token")
+                .expirationTime(expiry)
+                .build();
+    }
+
     @ParameterizedTest
-    @CsvSource({"599, 2", "600, 2", "601, 1"})
-    void cachesOnlyWhenSessionHasMoreThanTenMinutesLeft(long secondsLeft, int expectedCalls) {
+    @CsvSource({"3599, 2", "3600, 2", "3601, 1"})
+    void cachesOnlyWhenSessionHasMoreThanOneHourLeft(long secondsLeft, int expectedCalls) {
         Instant now = Instant.now();
-        current =
-                AwsSessionCredentials.builder()
-                        .accessKeyId("temp")
-                        .secretAccessKey("test")
-                        .sessionToken("token")
-                        .expirationTime(now.plusSeconds(secondsLeft))
-                        .build();
-        var urls = urls(60);
+        current = session("temp", now.plusSeconds(secondsLeft));
+        var urls = urls(120);
 
         // 서명하는 동안에도 남은 시간이 정확히 경계값에 머물도록 고정한다.
         try (var time = mockStatic(Instant.class, CALLS_REAL_METHODS)) {
@@ -139,7 +156,7 @@ class S3ImageUrlsTest {
     @Test
     void doesNotCacheSessionWithUnknownExpiry() {
         current = AwsSessionCredentials.create("temp", "test", "token");
-        var urls = urls(60);
+        var urls = urls(120);
         urls.get(POSTER, "a.jpg");
         urls.get(POSTER, "a.jpg");
         assertThat(calls.get()).isEqualTo(2);
@@ -147,7 +164,7 @@ class S3ImageUrlsTest {
 
     @Test
     void retriesAfterFailure() {
-        var urls = urls(60);
+        var urls = urls(120);
         current = null;
         assertThatThrownBy(() -> urls.get(POSTER, "a.jpg")).isInstanceOf(SdkClientException.class);
         current = AwsBasicCredentials.create("recovered", "test");
@@ -156,7 +173,7 @@ class S3ImageUrlsTest {
 
     @Test
     void signsOnceForConcurrentRequests() throws Exception {
-        var urls = urls(60);
+        var urls = urls(120);
         var start = new CountDownLatch(1);
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             var results = new ArrayList<Future<String>>();

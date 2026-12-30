@@ -25,7 +25,7 @@ performance:
   images:
     bucket: ${S3_BUCKET}
     region: ${AWS_REGION}
-    url-ttl: 1h
+    url-ttl: 2h
 
 zari:
   crypto:

@@ -41,10 +41,10 @@ class S3PerformanceImageStorageTest {
                     "test-posters",
                     "ap-northeast-2",
                     Map.of(POSTER, "dev/performances/posters"),
-                    Duration.ofHours(1));
+                    Duration.ofHours(2));
 
     @Test
-    void uploadsPrivatePosterAndSignsGetForOneHour() {
+    void uploadsPrivatePosterAndSignsGetForTwoHours() {
         var credentials =
                 StaticCredentialsProvider.create(AwsBasicCredentials.create("test", "test"));
         try (var signer =
@@ -66,7 +66,7 @@ class S3PerformanceImageStorageTest {
             assertThat(request.getValue().metadata()).containsEntry("seller-id", "7");
             assertThat(key).startsWith("dev/performances/posters/7/").endsWith(".png");
             assertThat(storage.imageUrl(POSTER, key))
-                    .contains("/" + key + "?", "X-Amz-Expires=3600", "X-Amz-Signature=");
+                    .contains("/" + key + "?", "X-Amz-Expires=7200", "X-Amz-Signature=");
             assertThatIllegalArgumentException()
                     .isThrownBy(
                             () -> storage.imageUrl(POSTER, "prod/performances/posters/7/test.png"));
