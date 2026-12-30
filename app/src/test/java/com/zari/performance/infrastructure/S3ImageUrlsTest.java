@@ -2,6 +2,8 @@ package com.zari.performance.infrastructure;
 
 import static com.zari.performance.domain.PerformanceImageType.POSTER;
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockStatic;
 
 import java.net.URI;
 import java.time.Duration;
@@ -15,6 +17,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.AwsCredentials;
 import software.amazon.awssdk.auth.credentials.AwsSessionCredentials;
@@ -108,6 +112,28 @@ class S3ImageUrlsTest {
         nanos.set(Duration.ofMinutes(10).toNanos());
         urls.get(POSTER, "a.jpg");
         assertThat(calls.get()).isEqualTo(2);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"599, 2", "600, 2", "601, 1"})
+    void cachesOnlyWhenSessionHasMoreThanTenMinutesLeft(long secondsLeft, int expectedCalls) {
+        Instant now = Instant.now();
+        current =
+                AwsSessionCredentials.builder()
+                        .accessKeyId("temp")
+                        .secretAccessKey("test")
+                        .sessionToken("token")
+                        .expirationTime(now.plusSeconds(secondsLeft))
+                        .build();
+        var urls = urls(60);
+
+        // 서명하는 동안에도 남은 시간이 정확히 경계값에 머물도록 고정한다.
+        try (var time = mockStatic(Instant.class, CALLS_REAL_METHODS)) {
+            time.when(Instant::now).thenReturn(now);
+            urls.get(POSTER, "a.jpg");
+            urls.get(POSTER, "a.jpg");
+            assertThat(calls.get()).isEqualTo(expectedCalls);
+        }
     }
 
     @Test
