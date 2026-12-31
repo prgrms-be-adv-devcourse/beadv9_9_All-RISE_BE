@@ -53,7 +53,6 @@ public class OrderSnapshotFactory {
 
     // 좌석 선점 정보 일괄 조회 및 검증
     private Map<Long, SeatPort.Detail> getValidatedSeats(Long userId, List<CartItem> cartItems) {
-
         List<HoldKey> holdKeys =
                 cartItems.stream()
                         .map(item -> new HoldKey(item.getScheduleSeatId(), item.getHoldId()))
@@ -62,11 +61,9 @@ public class OrderSnapshotFactory {
         Map<Long, SeatPort.Detail> seats = seatPort.describe(userId, holdKeys);
 
         LocalDateTime now = LocalDateTime.now(clock);
-
         for (CartItem item : cartItems) {
             validateSeat(seats.get(item.getScheduleSeatId()), now);
         }
-
         return seats;
     }
 
@@ -107,6 +104,13 @@ public class OrderSnapshotFactory {
 
         if (scheduleIds.stream().anyMatch(id -> schedules.get(id) == null)) {
             throw new IllegalStateException("공연 또는 좌석 정보가 누락되었습니다.");
+        }
+
+        // 주문 대상 회차의 예매 가능 기간 검증
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        for (Long scheduleId : scheduleIds) {
+            schedules.get(scheduleId).validateBookingPeriod(now);
         }
 
         return schedules;
@@ -165,6 +169,7 @@ public class OrderSnapshotFactory {
                 schedule.scheduleStartAt(),
                 seatLabel,
                 seat.seatGrade(),
-                seat.price());
+                seat.price(),
+                seat.holdExpiresAt());
     }
 }

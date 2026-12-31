@@ -98,6 +98,35 @@ class OrderDomainTest {
         assertThrows(ArithmeticException.class, () -> order(seat(1, Long.MAX_VALUE), seat(2, 1)));
     }
 
+    @Test
+    @DisplayName("주문 결제 기한은 가장 빠른 좌석 선점 만료 시각으로 설정된다")
+    void useEarliestHoldExpiresAt() {
+        LocalDateTime now = LocalDateTime.of(2027, 1, 1, 12, 0);
+
+        Order order =
+                order(
+                        seat(1, 10000, now.plusMinutes(8)),
+                        seat(2, 20000, now.plusMinutes(3)),
+                        seat(3, 30000, now.plusMinutes(5)));
+
+        assertEquals(now.plusMinutes(3), order.getPaymentExpiresAt());
+    }
+
+    @Test
+    @DisplayName("좌석 순서와 관계없이 주문 결제 기한은 동일하다")
+    void paymentExpiresAtIsIndependentOfSeatOrder() {
+        LocalDateTime now = LocalDateTime.of(2027, 1, 1, 12, 0);
+
+        OrderItem.Snapshot first = seat(1, 10000, now.plusMinutes(3));
+        OrderItem.Snapshot second = seat(2, 20000, now.plusMinutes(8));
+
+        Order firstOrder = order(first, second);
+        Order secondOrder = order(second, first);
+
+        assertEquals(now.plusMinutes(3), firstOrder.getPaymentExpiresAt());
+        assertEquals(firstOrder.getPaymentExpiresAt(), secondOrder.getPaymentExpiresAt());
+    }
+
     // 테스트용 주문 생성
     private Order order(OrderItem.Snapshot... snapshots) {
         return new Order("ORD-1", 1L, "key-1", REQUEST_HASH, List.of(snapshots));
@@ -105,6 +134,11 @@ class OrderDomainTest {
 
     // 테스트용 주문 좌석 스냅샷 생성
     private OrderItem.Snapshot seat(long id, long price) {
+        return seat(id, price, LocalDateTime.of(2027, 1, 1, 12, 8));
+    }
+
+    // 선점 만료 시각을 지정한 주문 좌석 스냅샷 생성
+    private OrderItem.Snapshot seat(long id, long price, LocalDateTime holdExpiresAt) {
         return new OrderItem.Snapshot(
                 id,
                 UUID.randomUUID(),
@@ -117,6 +151,7 @@ class OrderDomainTest {
                 START,
                 "A열 " + id,
                 "VIP",
-                price);
+                price,
+                holdExpiresAt);
     }
 }

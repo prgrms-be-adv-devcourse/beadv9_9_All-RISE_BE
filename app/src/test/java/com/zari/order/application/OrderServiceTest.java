@@ -95,7 +95,8 @@ class OrderServiceTest {
                 LocalDateTime.of(2027, 1, 10, 18, 0),
                 "A열 1",
                 "VIP",
-                50000L);
+                50000L,
+                LocalDateTime.of(2027, 1, 1, 12, 8));
     }
 
     // 테스트용 기존 주문 생성

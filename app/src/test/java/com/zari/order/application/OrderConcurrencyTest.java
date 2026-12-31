@@ -335,7 +335,8 @@ class OrderConcurrencyTest {
                 LocalDateTime.of(2027, 1, 10, 18, 0),
                 "A-" + item.getScheduleSeatId(),
                 "VIP",
-                50000L);
+                50000L,
+                LocalDateTime.of(2027, 1, 1, 12, 8));
     }
 
     @AfterEach

@@ -65,7 +65,15 @@ class OrderSnapshotFactoryTest {
     // 테스트용 공연 상세 정보
     private PerformancePort.ScheduleDetail createScheduleDetail() {
         return new PerformancePort.ScheduleDetail(
-                30L, "테스트 공연", 10L, NOW.plusDays(7), 4, 40L, "테스트 공연장");
+                30L,
+                "테스트 공연",
+                10L,
+                NOW.plusDays(7),
+                4,
+                40L,
+                "테스트 공연장",
+                NOW.minusDays(1),
+                NOW.plusDays(1));
     }
 
     // 좌석 정보 조회 설정
@@ -83,6 +91,151 @@ class OrderSnapshotFactoryTest {
         when(performancePort.findSeatLabels(Set.of(20L))).thenReturn(Map.of(20L, "A열 1번"));
 
         when(sellerPort.findSellerNames(Set.of(40L))).thenReturn(Map.of(40L, "테스트 판매자"));
+    }
+
+    @Test
+    @DisplayName("예매 시작 시각 이전에는 예매할 수 없다")
+    void rejectBeforeBookingStart() {
+        PerformancePort.ScheduleDetail schedule =
+                new PerformancePort.ScheduleDetail(
+                        30L,
+                        "테스트 공연",
+                        10L,
+                        NOW.plusDays(7),
+                        4,
+                        40L,
+                        "테스트 공연장",
+                        NOW.plusSeconds(1),
+                        NOW.plusDays(1));
+
+        BusinessException exception =
+                assertThrows(BusinessException.class, () -> schedule.validateBookingPeriod(NOW));
+
+        assertEquals(OrderErrorCode.BOOKING_NOT_STARTED, exception.getErrorCode());
+    }
+
+    @Test
+    @DisplayName("예매 시작 시각과 현재 시각이 같으면 예매할 수 있다")
+    void allowAtBookingStart() {
+        PerformancePort.ScheduleDetail schedule =
+                new PerformancePort.ScheduleDetail(
+                        30L,
+                        "테스트 공연",
+                        10L,
+                        NOW.plusDays(7),
+                        4,
+                        40L,
+                        "테스트 공연장",
+                        NOW,
+                        NOW.plusDays(1));
+
+        assertDoesNotThrow(() -> schedule.validateBookingPeriod(NOW));
+    }
+
+    @Test
+    @DisplayName("예매 종료 시각과 현재 시각이 같으면 예매할 수 없다")
+    void rejectAtBookingEnd() {
+        PerformancePort.ScheduleDetail schedule =
+                new PerformancePort.ScheduleDetail(
+                        30L,
+                        "테스트 공연",
+                        10L,
+                        NOW.plusDays(7),
+                        4,
+                        40L,
+                        "테스트 공연장",
+                        NOW.minusDays(1),
+                        NOW);
+
+        BusinessException exception =
+                assertThrows(BusinessException.class, () -> schedule.validateBookingPeriod(NOW));
+
+        assertEquals(OrderErrorCode.BOOKING_CLOSED, exception.getErrorCode());
+    }
+
+    @Test
+    @DisplayName("좌석 선점이 유효하더라도 예매가 종료되면 주문 생성에 실패한다")
+    void rejectBookingClosedWithActiveHold() {
+        mockSeat(createSeatDetail(50000L, NOW.plusMinutes(5), true));
+
+        PerformancePort.ScheduleDetail schedule =
+                new PerformancePort.ScheduleDetail(
+                        30L,
+                        "테스트 공연",
+                        10L,
+                        NOW.plusDays(7),
+                        4,
+                        40L,
+                        "테스트 공연장",
+                        NOW.minusDays(1),
+                        NOW.minusMinutes(3));
+
+        when(performancePort.findScheduleDetails(Set.of(10L))).thenReturn(Map.of(10L, schedule));
+
+        BusinessException exception =
+                assertThrows(
+                        BusinessException.class,
+                        () -> orderSnapshotFactory.create(USER_ID, List.of(cartItem)));
+
+        assertEquals(OrderErrorCode.BOOKING_CLOSED, exception.getErrorCode());
+    }
+
+    @Test
+    @DisplayName("여러 회차 중 하나라도 예매가 종료되면 주문 전체 생성에 실패한다")
+    void rejectOrderContainingClosedSchedule() {
+        Cart cart = new Cart(USER_ID);
+
+        CartItem first = cart.addItem(100L, UUID.randomUUID(), NOW);
+        CartItem second = cart.addItem(101L, UUID.randomUUID(), NOW);
+
+        List<HoldKey> keys =
+                List.of(
+                        new HoldKey(100L, first.getHoldId()),
+                        new HoldKey(101L, second.getHoldId()));
+
+        LocalDateTime expiresAt = NOW.plusMinutes(5);
+
+        when(seatPort.describe(USER_ID, keys))
+                .thenReturn(
+                        Map.of(
+                                100L,
+                                new SeatPort.Detail(10L, 20L, "VIP", 50000L, expiresAt, true, null),
+                                101L,
+                                new SeatPort.Detail(
+                                        11L, 21L, "VIP", 50000L, expiresAt, true, null)));
+
+        when(performancePort.findScheduleDetails(Set.of(10L, 11L)))
+                .thenReturn(
+                        Map.of(
+                                10L,
+                                new PerformancePort.ScheduleDetail(
+                                        30L,
+                                        "공연 A",
+                                        10L,
+                                        NOW.plusDays(7),
+                                        4,
+                                        40L,
+                                        "공연장 A",
+                                        NOW.minusDays(1),
+                                        NOW.plusDays(1)),
+                                11L,
+                                new PerformancePort.ScheduleDetail(
+                                        31L,
+                                        "공연 B",
+                                        11L,
+                                        NOW.plusDays(10),
+                                        4,
+                                        41L,
+                                        "공연장 B",
+                                        NOW.minusDays(1),
+                                        NOW)));
+
+        BusinessException exception =
+                assertThrows(
+                        BusinessException.class,
+                        () -> orderSnapshotFactory.create(USER_ID, List.of(first, second)));
+
+        assertEquals(OrderErrorCode.BOOKING_CLOSED, exception.getErrorCode());
     }
 
     @Test
@@ -275,17 +428,27 @@ class OrderSnapshotFactoryTest {
                 .thenReturn(
                         Map.of(
                                 10L,
-                                        new PerformancePort.ScheduleDetail(
-                                                30L, "공연 A", 10L, NOW.plusDays(7), 4, 40L, "공연장 A"),
+                                new PerformancePort.ScheduleDetail(
+                                        30L,
+                                        "공연 A",
+                                        10L,
+                                        NOW.plusDays(7),
+                                        4,
+                                        40L,
+                                        "공연장 A",
+                                        NOW.minusDays(1),
+                                        NOW.plusDays(1)),
                                 11L,
-                                        new PerformancePort.ScheduleDetail(
-                                                31L,
-                                                "공연 B",
-                                                11L,
-                                                NOW.plusDays(10),
-                                                4,
-                                                41L,
-                                                "공연장 B")));
+                                new PerformancePort.ScheduleDetail(
+                                        31L,
+                                        "공연 B",
+                                        11L,
+                                        NOW.plusDays(10),
+                                        4,
+                                        41L,
+                                        "공연장 B",
+                                        NOW.minusDays(1),
+                                        NOW.plusDays(1))));
 
         when(performancePort.findSeatLabels(Set.of(20L, 21L, 22L)))
                 .thenReturn(

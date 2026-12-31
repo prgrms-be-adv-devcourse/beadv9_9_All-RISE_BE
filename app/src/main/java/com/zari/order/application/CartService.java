@@ -71,6 +71,8 @@ public class CartService {
         if (scheduleDetail == null) {
             throw new BusinessException(CommonErrorCode.DATA_NOT_FOUND, "회차 정보가 없습니다.");
         }
+        // 좌석 선점 전 예매 가능 기간 검증
+        scheduleDetail.validateBookingPeriod(LocalDateTime.now(clock));
 
         if (heldCount + purchasedCount + scheduleSeatIds.size() > scheduleDetail.bookingLimit()) {
             throw new BusinessException(OrderErrorCode.SEAT_LIMIT_EXCEEDED);

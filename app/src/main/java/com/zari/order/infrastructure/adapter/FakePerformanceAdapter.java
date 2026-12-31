@@ -39,7 +39,9 @@ public class FakePerformanceAdapter implements PerformancePort {
                             scheduleStartAt,
                             DEFAULT_BOOKING_LIMIT,
                             sellerId,
-                            venueName));
+                            venueName,
+                            scheduleStartAt.minusDays(14),
+                            scheduleStartAt.minusHours(1)));
         }
 
         return result;

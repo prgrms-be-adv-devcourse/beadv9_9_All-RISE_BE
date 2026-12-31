@@ -123,5 +123,6 @@ public class OrderItem {
             LocalDateTime scheduleStartAt,
             String seatLabel,
             String seatGrade,
-            Long price) {}
+            Long price,
+            LocalDateTime holdExpiresAt) {}
 }

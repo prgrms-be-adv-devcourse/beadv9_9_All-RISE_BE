@@ -28,7 +28,9 @@ public enum OrderErrorCode implements ErrorCode {
     ORDER_EXPIRED(4015, HttpStatus.CONFLICT, "주문 유효 시간이 만료되었어요."),
     ORDER_INVALID_PRICE(4016, HttpStatus.BAD_REQUEST, "유효하지 않은 주문 가격이에요."),
     ORDER_INVALID_HOLD(4017, HttpStatus.CONFLICT, "유효하지 않은 좌석 선점 정보입니다."),
-
+    // 예매 가능 기간
+    BOOKING_NOT_STARTED(4018, HttpStatus.CONFLICT, "아직 예매가 시작되지 않았어요."),
+    BOOKING_CLOSED(4019, HttpStatus.CONFLICT, "예매가 종료되었어요."),
     // 주문 취소
     ORDER_ALREADY_CANCELED(4020, HttpStatus.CONFLICT, "이미 취소된 주문이에요."),
     ORDER_CANCEL_NOT_ALLOWED(4021, HttpStatus.CONFLICT, "취소할 수 없는 주문이에요."),
