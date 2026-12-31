@@ -1,5 +1,6 @@
 package com.zari.performance.infrastructure;
 
+import com.github.benmanes.caffeine.cache.Ticker;
 import com.zari.performance.domain.PerformanceImageType;
 import java.time.Duration;
 import java.util.Map;
@@ -70,11 +71,14 @@ class PerformanceImageS3Config {
     }
 
     @Bean
-    S3Presigner performanceImagePresigner(
-            Settings settings, DefaultCredentialsProvider credentials) {
-        return S3Presigner.builder()
-                .region(Region.of(settings.region()))
-                .credentialsProvider(new ImageCredentials(credentials))
-                .build();
+    S3Presigner performanceImagePresigner(Settings settings) {
+        return S3Presigner.builder().region(Region.of(settings.region())).build();
+    }
+
+    @Bean
+    S3ImageUrls performanceImageUrls(
+            DefaultCredentialsProvider credentials, S3Presigner signer, Settings settings) {
+        return new S3ImageUrls(
+                signer, new ImageCredentials(credentials), settings, Ticker.systemTicker());
     }
 }
