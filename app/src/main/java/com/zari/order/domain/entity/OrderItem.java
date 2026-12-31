@@ -1,6 +1,8 @@
 package com.zari.order.domain.entity;
 
+import com.zari.common.exception.BusinessException;
 import com.zari.order.domain.enums.OrderItemStatus;
+import com.zari.order.domain.exception.OrderErrorCode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -13,7 +15,6 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
@@ -71,9 +72,6 @@ public class OrderItem {
     @Column(name = "price", nullable = false)
     private Long price;
 
-    @Column(name = "commission_rate", nullable = false, precision = 5, scale = 4)
-    private BigDecimal commissionRate;
-
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private OrderItemStatus status = OrderItemStatus.PENDING;
@@ -97,7 +95,7 @@ public class OrderItem {
     OrderItem(Order order, Snapshot seat) {
         this.order = Objects.requireNonNull(order);
         if (seat.price() < 0) {
-            throw new IllegalArgumentException("좌석 가격은 음수일 수 없습니다.");
+            throw new BusinessException(OrderErrorCode.ORDER_INVALID_PRICE);
         }
         this.scheduleSeatId = Objects.requireNonNull(seat.scheduleSeatId());
         this.holdId = Objects.requireNonNull(seat.holdId());
@@ -111,7 +109,6 @@ public class OrderItem {
         this.seatLabel = Objects.requireNonNull(seat.seatLabel());
         this.seatGrade = Objects.requireNonNull(seat.seatGrade());
         this.price = Objects.requireNonNull(seat.price());
-        this.commissionRate = Objects.requireNonNull(seat.commissionRate());
     }
 
     public record Snapshot(
@@ -127,5 +124,5 @@ public class OrderItem {
             String seatLabel,
             String seatGrade,
             Long price,
-            BigDecimal commissionRate) {}
+            LocalDateTime holdExpiresAt) {}
 }

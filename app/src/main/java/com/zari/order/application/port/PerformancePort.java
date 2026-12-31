@@ -1,5 +1,7 @@
 package com.zari.order.application.port;
 
+import com.zari.common.exception.BusinessException;
+import com.zari.order.domain.exception.OrderErrorCode;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Set;
@@ -17,5 +19,21 @@ public interface PerformancePort {
             String performanceTitle,
             Long scheduleId,
             LocalDateTime scheduleStartAt,
-            int bookingLimit) {}
+            int bookingLimit,
+            Long sellerId,
+            String venueName,
+            LocalDateTime bookingStartAt,
+            LocalDateTime bookingEndAt) {
+
+        // 예매 시작 시각부터 종료 시각 직전까지 허용
+        public void validateBookingPeriod(LocalDateTime now) {
+            if (now.isBefore(bookingStartAt)) {
+                throw new BusinessException(OrderErrorCode.BOOKING_NOT_STARTED);
+            }
+
+            if (!now.isBefore(bookingEndAt)) {
+                throw new BusinessException(OrderErrorCode.BOOKING_CLOSED);
+            }
+        }
+    }
 }

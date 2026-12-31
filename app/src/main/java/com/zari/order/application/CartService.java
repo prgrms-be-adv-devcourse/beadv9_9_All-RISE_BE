@@ -71,6 +71,8 @@ public class CartService {
         if (scheduleDetail == null) {
             throw new BusinessException(CommonErrorCode.DATA_NOT_FOUND, "회차 정보가 없습니다.");
         }
+        // 좌석 선점 전 예매 가능 기간 검증
+        scheduleDetail.validateBookingPeriod(LocalDateTime.now(clock));
 
         if (heldCount + purchasedCount + scheduleSeatIds.size() > scheduleDetail.bookingLimit()) {
             throw new BusinessException(OrderErrorCode.SEAT_LIMIT_EXCEEDED);
@@ -216,7 +218,7 @@ public class CartService {
         return new CartResult(cart.getId(), cartItems, totalAmount);
     }
 
-    // 장바구니 항목의 소유권을 검증하고 해당 좌석의 선점 해제 및 항목 삭제
+    // 장바구니 항목의 선점 해제 및 삭제
     @Transactional(rollbackFor = Exception.class)
     public void removeCartItems(Long userId, List<Long> cartItemIds) {
         validId(userId);
@@ -226,19 +228,9 @@ public class CartService {
                 cartRepository
                         .findByUserId(userId)
                         .orElseThrow(() -> new BusinessException(OrderErrorCode.CART_NOT_FOUND));
-        Set<Long> requestedCartItemIds = new HashSet<>(validatedCartItemIds);
-        List<CartItem> targetCartItems =
-                cart.getItems().stream()
-                        .filter(cartItem -> requestedCartItemIds.contains(cartItem.getId()))
-                        .toList();
-        // 요청한 항목이 모두 본인의 장바구니에 존재하는지 검증
-        if (targetCartItems.size() != validatedCartItemIds.size()) {
-            throw new BusinessException(OrderErrorCode.CART_ITEM_NOT_FOUND);
-        }
-
-        List<HoldKey> holdKeys = keys(targetCartItems);
-        seatPort.releaseMatching(userId, holdKeys);
-        cart.removeItems(validatedCartItemIds);
+        List<CartItem> selectedItems = cart.selectItems(validatedCartItemIds);
+        seatPort.releaseMatching(userId, keys(selectedItems));
+        cart.removeSelectedItems(selectedItems);
         cartRepository.save(cart);
     }
 

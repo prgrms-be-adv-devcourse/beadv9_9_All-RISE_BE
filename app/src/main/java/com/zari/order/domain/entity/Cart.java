@@ -59,13 +59,22 @@ public class Cart {
         return item;
     }
 
-    public List<CartItem> removeItems(List<Long> cartItemIds) {
-        Set<Long> ids = new HashSet<>(cartItemIds);
-        List<CartItem> targets = items.stream().filter(item -> ids.contains(item.getId())).toList();
-        if (targets.size() != ids.size()) {
+    // 요청한 장바구니 항목의 존재 여부를 검증하고 반환
+    public List<CartItem> selectItems(List<Long> cartItemIds) {
+        Set<Long> requestedIds = new HashSet<>(cartItemIds);
+
+        List<CartItem> selectedItems =
+                items.stream().filter(item -> requestedIds.contains(item.getId())).toList();
+
+        if (selectedItems.size() != requestedIds.size()) {
             throw new BusinessException(OrderErrorCode.CART_ITEM_NOT_FOUND);
         }
-        items.removeAll(targets);
-        return targets;
+
+        return selectedItems;
+    }
+
+    // 검증을 마친 장바구니 항목 삭제
+    public void removeSelectedItems(List<CartItem> selectedItems) {
+        items.removeAll(selectedItems);
     }
 }

@@ -30,6 +30,8 @@ import org.junit.jupiter.api.Test;
 class CartServiceTest implements SeatPort, CartRepository, MemberLockPort, PerformancePort {
 
     private final Clock clock = Clock.fixed(Instant.EPOCH, ZoneOffset.UTC);
+    private LocalDateTime bookingStartAt = LocalDateTime.now(clock).minusDays(1);
+    private LocalDateTime bookingEndAt = LocalDateTime.now(clock).plusDays(1);
     private final LocalDateTime now = LocalDateTime.now(clock);
     private final OrderRepository orderRepository = mock(OrderRepository.class);
     private final CartService service =
@@ -204,6 +206,36 @@ class CartServiceTest implements SeatPort, CartRepository, MemberLockPort, Perfo
         check(cart.getItems().size() == 1 && saves == 1);
     }
 
+    @Test
+    @DisplayName("예매 시작 전에는 장바구니에 좌석을 담을 수 없다")
+    void rejectBeforeBookingStart() {
+        bookingStartAt = LocalDateTime.now(clock).plusMinutes(1);
+
+        reject(OrderErrorCode.BOOKING_NOT_STARTED, () -> service.addCartItems(command(10L)));
+
+        assertEquals(0, saves);
+    }
+
+    @Test
+    @DisplayName("예매 종료 시각과 현재 시각이 같으면 장바구니 등록에 실패한다")
+    void rejectAtBookingEnd() {
+        bookingEndAt = LocalDateTime.now(clock);
+
+        reject(OrderErrorCode.BOOKING_CLOSED, () -> service.addCartItems(command(10L)));
+
+        assertEquals(0, saves);
+    }
+
+    @Test
+    @DisplayName("예매가 종료된 회차는 장바구니에 좌석을 담을 수 없다")
+    void rejectAfterBookingEnd() {
+        bookingEndAt = LocalDateTime.now(clock).minusMinutes(1);
+
+        reject(OrderErrorCode.BOOKING_CLOSED, () -> service.addCartItems(command(10L)));
+
+        assertEquals(0, saves);
+    }
+
     // 장바구니 등록 테스트 요청 생성
     private AddCartItemCommand command(Long... ids) {
         return new AddCartItemCommand(1L, 7L, List.of(ids));
@@ -309,7 +341,11 @@ class CartServiceTest implements SeatPort, CartRepository, MemberLockPort, Perfo
                             scheduleId == 7L ? "공연 A" : "공연 B",
                             scheduleId,
                             now.plusDays(2),
-                            bookingLimit));
+                            bookingLimit,
+                            1L, // sellerId
+                            "테스트 공연장",
+                            bookingStartAt,
+                            bookingEndAt));
         }
 
         return result;

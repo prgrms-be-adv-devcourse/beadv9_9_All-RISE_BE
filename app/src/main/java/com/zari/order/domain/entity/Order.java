@@ -13,6 +13,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -27,7 +28,13 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 @Entity(name = "ZariOrder")
-@Table(name = "orders")
+@Table(
+        name = "orders",
+        uniqueConstraints = {
+            @UniqueConstraint(
+                    name = "uk_orders_user_id_idempotency_key",
+                    columnNames = {"user_id", "idempotency_key"})
+        })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Order {
@@ -49,8 +56,15 @@ public class Order {
     @Column(name = "status", nullable = false, length = 30)
     private OrderStatus status = OrderStatus.PENDING;
 
-    @Column(name = "idempotency_key", nullable = false, unique = true, length = 100)
+    @Column(name = "idempotency_key", nullable = false, length = 100)
     private String idempotencyKey;
+
+    @Column(name = "request_hash", nullable = false, length = 64, updatable = false)
+    private String requestHash;
+
+    // 주문 좌석 중 가장 빠른 선점 만료 시각
+    @Column(name = "payment_expires_at", updatable = false)
+    private LocalDateTime paymentExpiresAt;
 
     @Column(name = "failure_code", length = 50)
     private String failureCode;
@@ -89,10 +103,12 @@ public class Order {
             String orderNumber,
             Long userId,
             String idempotencyKey,
+            String requestHash,
             List<OrderItem.Snapshot> seats) {
         this.orderNumber = Objects.requireNonNull(orderNumber);
         this.userId = Objects.requireNonNull(userId);
         this.idempotencyKey = Objects.requireNonNull(idempotencyKey);
+        this.requestHash = Objects.requireNonNull(requestHash);
 
         if (seats == null || seats.isEmpty()) {
             throw new BusinessException(OrderErrorCode.ORDER_EMPTY);
@@ -108,8 +124,21 @@ public class Order {
 
             items.add(new OrderItem(this, seat));
             total = Math.addExact(total, seat.price());
-        }
+            // 가장 빠른 선점 만료 시각을 주문 결제 기한으로 설정
+            LocalDateTime expiresAt = Objects.requireNonNull(seat.holdExpiresAt());
 
-        this.totalAmount = total;
+            if (paymentExpiresAt == null || expiresAt.isBefore(paymentExpiresAt)) {
+                paymentExpiresAt = expiresAt;
+            }
+
+            this.totalAmount = total;
+        }
+    }
+
+    // 최초 주문 요청과 재요청의 내용이 동일한지 검증
+    public void validateRequestHash(String requestHash) {
+        if (!this.requestHash.equals(requestHash)) {
+            throw new BusinessException(OrderErrorCode.IDEMPOTENCY_KEY_CONFLICT);
+        }
     }
 }
