@@ -26,13 +26,17 @@ class LocalPosterS3Test {
                         "team03-zari-s3",
                         "ap-northeast-2",
                         Map.of(POSTER, "dev/performances/posters/smoke"),
-                        Duration.ofHours(1));
+                        Duration.ofHours(2));
         var config = new PerformanceImageS3Config();
         try (var credentials = config.performanceImageCredentials();
                 var client = config.performanceImageClient(settings, credentials);
-                var signer = config.performanceImagePresigner(settings, credentials);
+                var signer = config.performanceImagePresigner(settings);
                 var http = HttpClient.newHttpClient()) {
-            var storage = new S3PerformanceImageStorage(client, signer, settings);
+            var storage =
+                    new S3PerformanceImageStorage(
+                            client,
+                            config.performanceImageUrls(credentials, signer, settings),
+                            settings);
             var data = new ByteArrayOutputStream();
             ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", data);
             String key =
@@ -41,9 +45,11 @@ class LocalPosterS3Test {
             assertThat(storage.isOwnedImage(POSTER, 1, key)).isTrue();
             assertThat(storage.isOwnedImage(POSTER, 2, key)).isFalse();
             String signed = storage.imageUrl(POSTER, key);
-            assertThat(signed.contains("X-Amz-Expires=3600&")).isTrue();
+            assertThat(signed.contains("X-Amz-Expires=7200&")).isTrue();
             var response = fetch(http, signed);
             assertThat(response.statusCode()).isEqualTo(200);
+            assertThat(response.headers().firstValue("Cache-Control"))
+                    .contains("private, max-age=3600, must-revalidate");
             assertThat(response.body()).isEqualTo(data.toByteArray());
             assertThat(fetch(http, signed.substring(0, signed.indexOf('?'))).statusCode())
                     .isEqualTo(403);

@@ -22,3 +22,5 @@ zari:
         active-version: v1
         versions:
           v1: dGVzdC1vbmx5LXNldHRsZW1lbnQta2V5LTAxMjM0NTY=
+  toss:
+    customer-key-secret: test-only-customer-key-secret

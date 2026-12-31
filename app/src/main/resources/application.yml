@@ -25,7 +25,7 @@ performance:
   images:
     bucket: ${S3_BUCKET}
     region: ${AWS_REGION}
-    url-ttl: 1h
+    url-ttl: 2h
 
 zari:
   crypto:
@@ -39,3 +39,6 @@ zari:
         active-version: v1
         versions:
           v1: ${ZARI_CRYPTO_SETTLEMENT_V1}
+  toss:
+    # 바꾸면 같은 회원의 customerKey도 달라진다
+    customer-key-secret: ${ZARI_TOSS_CUSTOMER_KEY_SECRET}
