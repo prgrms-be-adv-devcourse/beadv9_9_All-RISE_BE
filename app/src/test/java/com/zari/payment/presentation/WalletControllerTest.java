@@ -30,7 +30,7 @@ class WalletControllerTest {
                 .willReturn(new WalletBalanceInfo(10L, 120_000L, 1_000_000L, 880_000L));
 
         // when
-        ResultActions result = mockMvc.perform(get("/wallet/balance").header("X-User-Id", "1"));
+        ResultActions result = mockMvc.perform(get("/wallet").header("X-User-Id", "1"));
 
         // then
         result.andExpect(status().isOk())
@@ -45,7 +45,7 @@ class WalletControllerTest {
     @DisplayName("로그인하지 않으면 401로 응답하고 지갑을 조회하지 않는다")
     void notLoggedIn() throws Exception {
         // when
-        ResultActions result = mockMvc.perform(get("/wallet/balance"));
+        ResultActions result = mockMvc.perform(get("/wallet"));
 
         // then
         result.andExpect(status().isUnauthorized()).andExpect(jsonPath("$.errNo").value(501));

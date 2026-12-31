@@ -16,7 +16,7 @@ public class WalletController {
 
     private final WalletService walletService;
 
-    @GetMapping("/balance")
+    @GetMapping
     public ApiResponse<WalletBalanceResponse> getBalance(@LoginUser AuthUser user) {
         return ApiResponse.ok(WalletBalanceResponse.from(walletService.getBalance(user.userId())));
     }
