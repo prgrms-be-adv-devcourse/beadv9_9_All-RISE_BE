@@ -6,6 +6,8 @@ dependencies {
     implementation project(':common')
     implementation project(':user-api')
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    // BCrypt만 사용. spring-boot-starter-security를 넣으면 모든 API에 기본 로그인이 켜짐
+    implementation 'org.springframework.security:spring-security-crypto'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
