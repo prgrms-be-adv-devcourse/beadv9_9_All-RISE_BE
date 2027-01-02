@@ -49,6 +49,13 @@ class PosterUploadApiTest {
     void approved() {
         jdbc.update(
                 """
+                INSERT INTO users (id, email, password, name, phone, role, status, terms_version,
+                    terms_agreed_at, age_confirmed_at, created_at, updated_at)
+                VALUES (7, 'seller@example.com', 'encoded-password', '홍길동', '01012345678', 'SELLER',
+                    'ACTIVE', 'v1.0', now(), now(), now(), now())
+                """);
+        jdbc.update(
+                """
                 INSERT INTO sellers (id, user_id, status, created_at, updated_at)
                 VALUES (42, 7, 'ACTIVE', now(), now())
                 """);
@@ -56,7 +63,9 @@ class PosterUploadApiTest {
 
     @AfterEach
     void cleanUpSeller() {
+        // 외래키가 있어 sellers부터 지운다.
         jdbc.update("DELETE FROM sellers WHERE user_id = 7");
+        jdbc.update("DELETE FROM users WHERE id = 7");
     }
 
     @ParameterizedTest
