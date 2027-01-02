@@ -19,6 +19,11 @@ class WalletRepositoryImpl implements WalletRepository {
     }
 
     @Override
+    public Optional<Wallet> findByUserIdForUpdate(Long userId) {
+        return walletJpaRepository.findByUserIdForUpdate(userId);
+    }
+
+    @Override
     public void insertIfAbsent(Long userId) {
         // 직접 쓴 SQL에는 BaseTimeEntity의 시각 자동 입력이 적용되지 않아 여기서 넣는다
         walletJpaRepository.insertIfAbsent(userId, LocalDateTime.now());

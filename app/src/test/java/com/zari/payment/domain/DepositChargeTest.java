@@ -5,14 +5,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.zari.common.exception.BusinessException;
 import com.zari.common.exception.CommonErrorCode;
+import java.time.LocalDateTime;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class DepositChargeTest {
 
     private static final Long WALLET_ID = 10L;
+    private static final LocalDateTime NOW = LocalDateTime.of(2027, 1, 2, 12, 0);
 
     @ParameterizedTest(name = "{0}원")
     @ValueSource(longs = {10_000, 11_000, 25_000, 31_000, 50_000, 51_000, 100_000, 300_000})
@@ -71,5 +75,55 @@ class DepositChargeTest {
         // then
         assertThat(first).matches("CHG-\\d{8}-[0-9A-F]{8}");
         assertThat(second).isNotEqualTo(first);
+    }
+
+    @Test
+    @DisplayName("승인하면 APPROVED가 되고 암호화한 결제 키와 승인 시각이 남는다")
+    void approve() {
+        // given
+        DepositCharge charge = DepositCharge.request(WALLET_ID, 50_000L);
+        charge.startConfirm(NOW);
+
+        // when
+        charge.approve("encrypted-key", NOW);
+
+        // then
+        assertThat(charge.getStatus()).isEqualTo(ChargeStatus.APPROVED);
+        assertThat(charge.getPgPaymentKeyEnc()).isEqualTo("encrypted-key");
+        assertThat(charge.getApprovedAt()).isEqualTo(NOW);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ChargeStatus.class, names = "REQUESTED", mode = EnumSource.Mode.EXCLUDE)
+    @DisplayName("REQUESTED가 아닌 충전은 승인을 시작하거나 승인할 수 없다")
+    void confirmInvalidStatus(ChargeStatus status) {
+        // given
+        DepositCharge charge = DepositCharge.request(WALLET_ID, 50_000L);
+        ReflectionTestUtils.setField(charge, "status", status);
+
+        // when & then
+        assertThatThrownBy(() -> charge.startConfirm(NOW))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(CommonErrorCode.INVALID_STATE);
+        assertThatThrownBy(() -> charge.approve("encrypted-key", NOW))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(CommonErrorCode.INVALID_STATE);
+    }
+
+    @Test
+    @DisplayName("승인 중 표시를 지우면 승인을 시작하지 않은 상태로 돌아간다")
+    void releaseConfirm() {
+        // given
+        DepositCharge charge = DepositCharge.request(WALLET_ID, 50_000L);
+        charge.startConfirm(NOW);
+
+        // when
+        charge.releaseConfirm();
+
+        // then
+        assertThat(charge.isConfirmStarted()).isFalse();
+        assertThat(charge.getStatus()).isEqualTo(ChargeStatus.REQUESTED);
     }
 }
