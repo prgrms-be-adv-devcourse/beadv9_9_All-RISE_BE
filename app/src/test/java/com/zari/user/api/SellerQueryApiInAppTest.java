@@ -24,13 +24,22 @@ class SellerQueryApiInAppTest {
 
     @AfterEach
     void tearDown() {
+        // 외래키가 있어서 sellers부터 삭제
         jdbcTemplate.update("DELETE FROM sellers");
+        jdbcTemplate.update("DELETE FROM users");
     }
 
     @Test
     @DisplayName("app의 다른 도메인도 판매자를 조회할 수 있다")
     void findSeller() {
         // given
+        jdbcTemplate.update(
+                """
+                INSERT INTO users (id, email, password, name, phone, role, status, terms_version,
+                    terms_agreed_at, age_confirmed_at, created_at, updated_at)
+                VALUES (1, 'seller@example.com', 'encoded-password', '홍길동', '01012345678', 'SELLER',
+                    'ACTIVE', 'v1.0', now(), now(), now(), now())
+                """);
         jdbcTemplate.update(
                 """
                 INSERT INTO sellers (user_id, status, created_at, updated_at)

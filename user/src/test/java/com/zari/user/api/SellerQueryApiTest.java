@@ -8,11 +8,13 @@ import com.zari.user.api.dto.SellerInfo;
 import com.zari.user.api.dto.SellerStatus;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -28,9 +30,17 @@ class SellerQueryApiTest {
     @Autowired private SellerQueryApi sellerQueryApi;
     @Autowired private JdbcTemplate jdbcTemplate;
 
+    @BeforeEach
+    void setUp() {
+        insertUser(USER_ID);
+        insertUser(OTHER_USER_ID);
+    }
+
     @AfterEach
     void tearDown() {
+        // 외래키가 있어서 sellers부터 삭제
         jdbcTemplate.update("DELETE FROM sellers");
+        jdbcTemplate.update("DELETE FROM users");
     }
 
     @Test
@@ -82,6 +92,31 @@ class SellerQueryApiTest {
         // when, then
         assertThatThrownBy(() -> insertSeller(USER_ID, SellerStatus.ACTIVE))
                 .isInstanceOf(DuplicateKeyException.class);
+    }
+
+    @Test
+    @DisplayName("users에 없는 회원은 판매자로 저장할 수 없다")
+    void insertWithoutUser() {
+        // given
+        Long unknownUserId = 300L;
+
+        // when, then
+        assertThatThrownBy(() -> insertSeller(unknownUserId, SellerStatus.ACTIVE))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("fk_sellers_user_id");
+    }
+
+    private void insertUser(Long id) {
+        jdbcTemplate.update(
+                """
+                INSERT INTO users (id, email, password, name, phone, role, status, terms_version,
+                    terms_agreed_at, age_confirmed_at, created_at, updated_at)
+                VALUES (?, ?, 'encoded-password', '홍길동', ?, 'BUYER', 'ACTIVE', 'v1.0',
+                    now(), now(), now(), now())
+                """,
+                id,
+                "user%d@example.com".formatted(id),
+                "010%08d".formatted(id));
     }
 
     private Long insertSeller(Long userId, SellerStatus status) {
