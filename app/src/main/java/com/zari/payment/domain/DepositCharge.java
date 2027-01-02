@@ -11,7 +11,9 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.UUID;
@@ -25,6 +27,9 @@ import lombok.NoArgsConstructor;
 @Table(name = "deposit_charges")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class DepositCharge extends BaseTimeEntity {
+
+    /** 승인 중 표시가 유효한 시간. 서버가 꺼져 결과를 모르는 건이 한도를 계속 차지하지 않게 한다. */
+    public static final Duration CONFIRM_HOLD_TIME = Duration.ofMinutes(10);
 
     private static final long MIN_AMOUNT = 10_000L;
     // 금액을 잘못 입력해 크게 충전하는 일을 막는다
@@ -53,6 +58,15 @@ public class DepositCharge extends BaseTimeEntity {
     @Column(nullable = false, length = 30)
     private ChargeStatus status;
 
+    /** 승인 처리를 시작한 시각. 보유 한도를 계산할 때 승인 중인 금액을 찾는 데 쓴다. */
+    private LocalDateTime confirmStartedAt;
+
+    /** 암호화한 토스 결제 키. 충전을 취소할 때 쓴다. */
+    @Column(length = 1024)
+    private String pgPaymentKeyEnc;
+
+    private LocalDateTime approvedAt;
+
     private DepositCharge(Long walletId, long amount) {
         this.walletId = walletId;
         this.chargeNumber = generateChargeNumber();
@@ -65,6 +79,45 @@ public class DepositCharge extends BaseTimeEntity {
     public static DepositCharge request(Long walletId, long amount) {
         validateAmount(amount);
         return new DepositCharge(walletId, amount);
+    }
+
+    /** 승인하려는 내용이 처음 요청한 충전과 같은지 확인한다. 화면에서 금액을 바꿔 보내는 것을 막는다. */
+    public void validateMatches(String chargeNumber, long amount) {
+        if (!this.chargeNumber.equals(chargeNumber) || this.amount != amount) {
+            throw new BusinessException(
+                    CommonErrorCode.INVALID_PARAMETER, "충전 번호나 금액이 충전 요청과 다릅니다.");
+        }
+    }
+
+    /** 승인을 시작한 적이 있는지. 거절된 시도는 표시를 지우므로, true면 돈이 이미 나갔을 수도 있다. */
+    public boolean isConfirmStarted() {
+        return confirmStartedAt != null;
+    }
+
+    /** 승인 중으로 표시해 보유 한도에서 자리를 잡는다. */
+    public void startConfirm(LocalDateTime now) {
+        validateRequested();
+        this.confirmStartedAt = now;
+    }
+
+    /** 승인 중 표시를 지워 잡아 둔 자리를 비운다. */
+    public void releaseConfirm() {
+        if (status == ChargeStatus.REQUESTED) {
+            this.confirmStartedAt = null;
+        }
+    }
+
+    public void approve(String pgPaymentKeyEnc, LocalDateTime now) {
+        validateRequested();
+        this.status = ChargeStatus.APPROVED;
+        this.pgPaymentKeyEnc = pgPaymentKeyEnc;
+        this.approvedAt = now;
+    }
+
+    private void validateRequested() {
+        if (status != ChargeStatus.REQUESTED) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE, "승인할 수 없는 충전입니다.");
+        }
     }
 
     private static void validateAmount(long amount) {

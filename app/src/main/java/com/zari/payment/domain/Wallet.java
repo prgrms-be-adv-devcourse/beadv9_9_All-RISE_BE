@@ -39,6 +39,14 @@ public class Wallet extends BaseTimeEntity {
         return Math.max(0, BALANCE_LIMIT - balance);
     }
 
+    /** 잔액을 늘린다. 동시에 충전하면 한쪽이 사라질 수 있으므로 잠근 지갑에서만 부른다. */
+    public void charge(long amount) {
+        if (amount <= 0) {
+            throw new IllegalArgumentException("충전 금액은 0보다 커야 합니다.");
+        }
+        this.balance += amount;
+    }
+
     /** 충전하면 보유 한도를 넘는지 확인한다. 요청 여러 건이 함께 통과할 수 있어서 요청할 때와 승인할 때 모두 확인한다. */
     public void validateChargeable(long amount) {
         if (amount > chargeableAmount()) {

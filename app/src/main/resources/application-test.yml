@@ -24,3 +24,6 @@ zari:
           v1: dGVzdC1vbmx5LXNldHRsZW1lbnQta2V5LTAxMjM0NTY=
   toss:
     customer-key-secret: test-only-customer-key-secret
+    # 테스트가 실제 토스를 부르지 않도록 연결되지 않는 주소를 쓴다
+    base-url: http://localhost:1
+    secret-key: test-only-secret-key
